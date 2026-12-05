@@ -211,6 +211,83 @@ def test_the_wording_of_updates_reverts_and_approvals(open_page: OpenPage) -> No
     expect(rows(page).filter(has_text="确认删除了 3 个副本")).to_have_count(1)
 
 
+# ----- pages --------------------------------------------------------------------------------------
+
+
+def many_changes(n: int) -> list[dict[str, Any]]:
+    """``n`` additions, each in a sync of its own (no folding) and with its own title (no merging),
+    a minute apart on the seeded day."""
+    return [
+        {
+            "id": 5000 + i,
+            "run_id": 5000 + i,
+            "rule": "life-me",
+            "object_id": f"p{i}",
+            "action": "created",
+            "at": f"2026-10-26T{1 + i // 60:02d}:{i % 60:02d}:00+00:00",
+            "title": f"第 {i} 条",
+            "detail": None,
+        }
+        for i in range(n)
+    ]
+
+
+def pager(page: Page) -> Locator:
+    return activity(page).locator('[data-role="pager"]')
+
+
+def total_rows(page: Page) -> int:
+    text = pager(page).locator('[data-role="range"]').inner_text()
+    match = re.search(r"共 (\d+) 条", text)
+    assert match, text
+    return int(match.group(1))
+
+
+def test_a_long_timeline_is_shown_a_page_at_a_time(open_page: OpenPage) -> None:
+    page = open_page()
+    page.route(re.compile(r"/api/changes\b"), lambda route: route.fulfill(json={"changes": many_changes(70)}))
+    page.goto("/#/activity")
+    expect(pager(page)).to_be_visible()
+    expect(rows(page)).to_have_count(25)  # 25 a page unless chosen otherwise
+    total = total_rows(page)
+    assert total >= 70
+    expect(pager(page).locator('[data-role="range"]')).to_contain_text(f"第 1–25 条，共 {total} 条")
+    expect(pager(page).get_by_role("button", name="上一页")).to_be_disabled()
+    newest = rows(page).first.inner_text()
+
+    pager(page).get_by_role("button", name="下一页").click()
+    expect(pager(page).locator('[data-role="range"]')).to_contain_text("第 26–50 条")
+    expect(rows(page)).to_have_count(25)
+    assert rows(page).first.inner_text() != newest
+    expect(activity(page).locator(".ad h3").first).to_be_visible()  # the day is named on every page
+
+    pick_size = pager(page).locator(".seg")
+    pick_size.get_by_role("button", name="10", exact=True).click()
+    expect(rows(page)).to_have_count(10)
+    expect(pager(page).locator('[data-role="range"]')).to_contain_text("第 1–10 条")  # back to the first page
+
+    pick_size.get_by_role("button", name="50", exact=True).click()
+    pager(page).get_by_role("button", name="下一页").click()
+    expect(rows(page)).to_have_count(min(50, total - 50))
+    if total <= 100:
+        expect(pager(page).get_by_role("button", name="下一页")).to_be_disabled()
+
+    pick(page, "改动")  # another filter starts at its first page
+    expect(pager(page).locator('[data-role="range"]')).to_contain_text("第 1–50 条")
+
+    page.reload()  # the page size is remembered
+    expect(rows(page)).to_have_count(50)
+
+
+def test_a_short_timeline_has_no_pager(open_page: OpenPage) -> None:
+    page = open_page()
+    page.route(re.compile(r"/api/changes\b"), lambda route: route.fulfill(json={"changes": many_changes(1)}))
+    page.route(re.compile(r"/api/runs\b"), lambda route: route.fulfill(json={"runs": []}))
+    page.goto("/#/activity")
+    expect(rows(page).first).to_be_visible()
+    expect(pager(page)).to_have_count(0)
+
+
 # ----- blocked deletes ----------------------------------------------------------------------------
 
 
