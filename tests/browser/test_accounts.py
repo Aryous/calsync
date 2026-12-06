@@ -466,6 +466,37 @@ def test_an_account_the_keychain_knows_is_added_from_the_terminal(
     expect(fourth.locator(".cm")).to_have_text(["旧日历 · old@example.com"])
 
 
+def test_the_default_name_never_overwrites_a_focused_input(open_page: OpenPage, live: LiveDaemon) -> None:
+    """When /api/config finishes after the person focuses the account-name input, the suggested
+    default ('icloud') must not be injected into the field behind their cursor."""
+    page = open_page(path="/")
+    page.evaluate(
+        """() => {
+          window.__configDone = new Promise((res) => { window.__markConfigDone = res; });
+          const gate = new Promise((res) => { window.__releaseConfig = res; });
+          const orig = window.fetch.bind(window);
+          window.fetch = async (url, init) => {
+            if (String(url).startsWith("/api/config")) {
+              await gate;
+              const resp = await orig(url, init);
+              queueMicrotask(() => window.__markConfigDone());
+              return resp;
+            }
+            return orig(url, init);
+          };
+        }"""
+    )
+    page.locator(".canvas").get_by_role("link", name="连接 iCloud 账号").click()
+    name = current(page, "name").get_by_label("账号名字")
+    name.focus()
+    expect(name).to_be_focused()
+    page.evaluate("async () => { window.__releaseConfig(); await window.__configDone; }")
+    page.wait_for_timeout(100)
+    expect(name).to_have_value("")
+    name.type("old")
+    expect(name).to_have_value("old")
+
+
 def test_the_wizard_polls_every_ten_seconds_and_stops_when_closed(
     keychain: FakeKeychain, open_page: OpenPage, fresh_live: LiveDaemon
 ) -> None:

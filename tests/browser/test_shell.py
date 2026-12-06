@@ -70,7 +70,7 @@ def test_the_shell_loads_without_errors(
     expect(page.get_by_role("tab", name="日历")).to_have_attribute("aria-selected", "true")
     expect(page.get_by_role("tab", name="活动")).to_have_attribute("aria-selected", "false")
     assert live.get("/api/status")["summary"]["health"] == "ok"
-    expect(page.locator(".result h1")).to_have_text("四条线路都在正常工作")
+    expect(page.locator(".result h1")).to_have_text("4 条线路都在正常工作")
     # Only the result of 立即同步 is announced; the ticking "N 分钟前" line is not a live region.
     assert page.locator("[aria-live]").count() == 1
     expect(page.locator("[data-role=result-note]")).to_have_attribute("role", "status")

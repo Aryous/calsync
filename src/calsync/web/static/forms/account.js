@@ -369,6 +369,8 @@ export function ConnectForm({ route, onClose, onReplace, active = true }) {
   const [checked, setChecked] = useState(null); // the last calendars.refresh: {kind} when it failed
   const [count, setCount] = useState(null); // calendars found (step 4)
   const body = useRef(null);
+  const nameInput = useRef(null);
+  const nameTouched = useRef(false);
   const alive = useRef(true);
   useEffect(() => () => {
     alive.current = false;
@@ -386,13 +388,14 @@ export function ConnectForm({ route, onClose, onReplace, active = true }) {
   useEffect(() => {
     readConfig().catch(() => null);
   }, []);
-  // A free name to start from: "google", "google-2"… — unless the person typed one already.
+  // A free name to start from: "google", "google-2"… — unless the person already focused or typed in it.
   useEffect(() => {
-    if (!config) return;
+    if (!config || nameTouched.current || document.activeElement === nameInput.current) return;
     const base = google ? "google" : "icloud";
     let i = 1;
     while (taken.has(i === 1 ? base : `${base}-${i}`)) i += 1;
-    setName((typedSoFar) => (typedSoFar === null ? (i === 1 ? base : `${base}-${i}`) : typedSoFar));
+    const free = i === 1 ? base : `${base}-${i}`;
+    setName((typedSoFar) => (typedSoFar === null && !nameTouched.current && document.activeElement !== nameInput.current ? free : typedSoFar));
   }, [Boolean(config)]);
 
   // A step the wizard moves to takes focus where it starts (its first field or button); on
@@ -546,9 +549,10 @@ export function ConnectForm({ route, onClose, onReplace, active = true }) {
       <ol class="steps">
         <${Step} id="name" stage=${stage} title=${t("A name for the account")} summary=${typed}>
           <label class="fl">${t("Account name")}
-            <input class=${nameError ? "field w err" : "field w"} type="text" spellcheck="false" autocapitalize="off" autocomplete="off"
+            <input ref=${nameInput} class=${nameError ? "field w err" : "field w"} type="text" spellcheck="false" autocapitalize="off" autocomplete="off"
                 value=${name || ""} aria-invalid=${nameError ? "true" : "false"}
-                onInput=${(e) => { setName(e.currentTarget.value); if (nameError) setNameError(""); }} onKeyDown=${enter(next)}/></label>
+                onFocus=${() => { nameTouched.current = true; }}
+                onInput=${(e) => { nameTouched.current = true; setName(e.currentTarget.value); if (nameError) setNameError(""); }} onKeyDown=${enter(next)}/></label>
           ${nameError ? html`<p class="errt" role="alert">${nameError}</p>` : null}
           <div class="acts"><button class="btn primary" type="button" onClick=${next}>${t("Next")}</button></div>
         <//>

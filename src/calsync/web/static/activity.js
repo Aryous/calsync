@@ -209,9 +209,9 @@ function cycleItems(runs, lines) {
           head: t("Deletes were held back"), sub: t("Waiting for you to confirm"), link: `#/blocked/${encodeURIComponent(r.rule)}`, runBlocked: `${key}|${r.rule}` });
       }
     }
-    if (failed.length || blocked.length || changed) {
+    if (changed) {
       items.push({ kind: "sync", at, icon: "sync", key: `s${key}`, head: t("Sync done"), sub: stats, lines: new Set(list.map((r) => r.rule)).size });
-    } else {
+    } else if (!failed.length && !blocked.length) {
       const day = ymd(at);
       const q = quiet.get(day) || { count: 0, at };
       q.count += 1;

@@ -123,14 +123,6 @@ export function calendarLabel({ service, account, name }, { plain = false } = {}
   return [title, accountLabel(account)].filter(Boolean).join(" · ");
 }
 
-/** A small count as a word, as the concept's sentence has it: "四条线路" (Chinese numerals 1–10,
- * 两 for 2), digits above ten and in English. */
-export function countWord(n) {
-  if (getLang() !== "zh") return String(n);
-  if (n < 1 || n > 10) return `${n} `; // "12 条线路": digits keep their space
-  return ["一", "两", "三", "四", "五", "六", "七", "八", "九", "十"][n - 1];
-}
-
 /** "10:42" today, "10月25日 周日 10:42" another day. */
 export function when(value) {
   if (!value) return "";
