@@ -249,7 +249,7 @@ def test_a_paused_line_is_dashed(open_page: OpenPage, fresh_live: LiveDaemon) ->
     assert dash(page, f"s:{school}") not in ("none", "", None)  # 课程 has no other line
     assert dash(page, "r:life-shared") == "none"
     assert dash(page, f"t:{home}") == "none"  # 共享日历 still receives from 生活
-    expect(page.locator(".result h1")).to_have_text("一条线路暂停中，其他都正常")
+    expect(page.locator(".result h1")).to_have_text("1 条线路暂停中，其他都正常")
 
 
 def test_a_line_that_needs_a_person_shows_it_on_the_map(open_page: OpenPage, fresh_live: LiveDaemon) -> None:
@@ -373,7 +373,7 @@ def test_the_status_sentence_matches_the_status(paired_page: Page, live: LiveDae
     ready(page)
     status = live.get("/api/status")
     assert status["summary"]["health"] == "ok" and status["summary"]["rules"] == 4
-    expect(page.locator(".result h1")).to_have_text("四条线路都在正常工作")
+    expect(page.locator(".result h1")).to_have_text("4 条线路都在正常工作")
     delivered = status["summary"]["delivered_today"]
     # 11:42 local: next_cycle_at, an hour after the pinned 10:42.
     assert status["daemon"]["next_cycle_at"] == "2026-10-26T03:42:00+00:00"
@@ -403,7 +403,7 @@ def test_the_sentence_says_when_calsync_is_unreachable(paired_page: Page) -> Non
     expect(page.locator(".canvas")).to_have_class(re.compile(r"\bstale\b"))
     page.unroute("**/api/status")
     refresh_status(page)
-    expect(page.locator(".result h1")).to_have_text("四条线路都在正常工作")
+    expect(page.locator(".result h1")).to_have_text("4 条线路都在正常工作")
     expect(page.locator(".canvas")).not_to_have_class(re.compile(r"\bstale\b"))
 
 
@@ -466,7 +466,7 @@ def test_an_auth_card_lists_the_reasons_and_the_command(open_page: OpenPage, fre
     fresh_live.stage_auth()
     page = open_page(daemon=fresh_live)
     ready(page)
-    expect(page.locator(".result h1")).to_have_text("一条线路停了，其他都正常")
+    expect(page.locator(".result h1")).to_have_text("1 条线路停了，其他都正常")
     card = page.locator(".attn[data-kind=auth]")
     expect(card).to_have_count(1)
     expect(card.locator("b").first).to_have_text("alex@work.example.com 的授权失效了")
@@ -608,33 +608,33 @@ def test_a_pill_lights_its_lines_on_keyboard_focus(paired_page: Page) -> None:
 HEADLINES = [
     ([], "还没有线路", "No line yet"),
     (["ok"], "唯一的线路在正常工作", "The only line is working"),
-    (["ok"] * 4, "四条线路都在正常工作", "All 4 lines are working"),
+    (["ok"] * 4, "4 条线路都在正常工作", "All 4 lines are working"),
     (["ok"] * 12, "12 条线路都在正常工作", "All 12 lines are working"),
     (["auth"], "唯一的线路停了", "The only line has stopped"),
     (["auth", "failing", "blocked"], "所有线路都停了", "Every line has stopped"),
-    (["auth", "ok", "ok", "ok"], "一条线路停了，其他都正常", "One line has stopped; the others are fine"),
-    (["failing", "blocked", "ok"], "两条线路停了，其他都正常", "2 lines have stopped; the others are fine"),
+    (["auth", "ok", "ok", "ok"], "1 条线路停了，其他都正常", "One line has stopped; the others are fine"),
+    (["failing", "blocked", "ok"], "2 条线路停了，其他都正常", "2 lines have stopped; the others are fine"),
     (
         ["auth", "paused", "ok", "ok"],
-        "一条线路停了，一条暂停中，两条正常",
+        "1 条线路停了，1 条暂停中，2 条正常",
         "One line has stopped, 1 paused, 2 working",
     ),
-    (["blocked", "paused"], "一条线路停了，一条暂停中", "One line has stopped, 1 paused"),
-    (["paused", "ok", "ok", "ok"], "一条线路暂停中，其他都正常", "One line is paused; the others are fine"),
+    (["blocked", "paused"], "1 条线路停了，1 条暂停中", "One line has stopped, 1 paused"),
+    (["paused", "ok", "ok", "ok"], "1 条线路暂停中，其他都正常", "One line is paused; the others are fine"),
     (["paused"], "唯一的线路暂停了", "The only line is paused"),
     (["paused", "paused"], "所有线路都暂停了", "Every line is paused"),
-    (["paused", "retiring"], "一条线路暂停中，一条正在移除", "One line is paused, 1 being removed"),
-    (["retiring", "ok"], "一条线路正在移除，其他都正常", "One line is being removed; the others are fine"),
+    (["paused", "retiring"], "1 条线路暂停中，1 条正在移除", "One line is paused, 1 being removed"),
+    (["retiring", "ok"], "1 条线路正在移除，其他都正常", "One line is being removed; the others are fine"),
     (["retiring"], "唯一的线路正在移除", "The only line is being removed"),
     (["never_run", "never_run"], "还没有同步过", "Not synced yet"),
     (
         ["never_run", "ok", "ok"],
-        "一条线路还没同步过，其他都正常",
+        "1 条线路还没同步过，其他都正常",
         "One line has not synced yet; the others are fine",
     ),
     (
         ["never_run", "paused", "ok"],
-        "一条线路暂停中，一条还没同步过，一条正常",
+        "1 条线路暂停中，1 条还没同步过，1 条正常",
         "One line is paused, 1 not synced yet, 1 working",
     ),
 ]
@@ -672,7 +672,7 @@ def test_a_stopped_line_beside_a_paused_one_is_not_called_fine(
     fresh_live.stage_auth()
     page = open_page(daemon=fresh_live)
     ready(page)
-    expect(page.locator(".result h1")).to_have_text("一条线路停了，一条暂停中，两条正常")
+    expect(page.locator(".result h1")).to_have_text("1 条线路停了，1 条暂停中，2 条正常")
 
 
 def test_with_no_line_yet_the_sentence_invites_a_first_one(open_page: OpenPage, session_seal: None) -> None:

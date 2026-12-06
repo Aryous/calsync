@@ -3,12 +3,11 @@
 // every other line is ok. States, most urgent first: stopped (auth, failing, blocked), paused,
 // retiring (being removed), fresh (never run); then ok.
 //
-// - every line in one state: "四条线路都在正常工作", "唯一的线路停了", "所有线路都暂停了", …
-// - one urgent state, the rest ok: "一条线路停了，其他都正常"
-// - otherwise the lead state and a count of each other: "一条线路停了，一条暂停中，两条正常"
+// - every line in one state: "4 条线路都在正常工作", "唯一的线路停了", "所有线路都暂停了", …
+// - one urgent state, the rest ok: "1 条线路停了，其他都正常"
+// - otherwise the lead state and a count of each other: "1 条线路停了，1 条暂停中，2 条正常"
 
 import { t, getLang } from "/static/i18n.js";
-import { countWord } from "/static/format.js";
 
 const STOPPED = new Set(["auth", "failing", "blocked"]);
 
@@ -30,7 +29,7 @@ function all(state, n) {
   const one = n === 1;
   switch (state) {
     case "ok":
-      return one ? t("The only line is working") : t("All {n} lines are working", { n: countWord(n) });
+      return one ? t("The only line is working") : t("All {n} lines are working", { n });
     case "stopped":
       return one ? t("The only line has stopped") : t("Every line has stopped");
     case "paused":
@@ -46,27 +45,26 @@ function lead(state, n) {
   const one = n === 1;
   switch (state) {
     case "stopped":
-      return one ? t("One line has stopped") : t("{n} lines have stopped", { n: countWord(n) });
+      return one ? t("One line has stopped") : t("{n} lines have stopped", { n });
     case "paused":
-      return one ? t("One line is paused") : t("{n} lines are paused", { n: countWord(n) });
+      return one ? t("One line is paused") : t("{n} lines are paused", { n });
     case "retiring":
-      return one ? t("One line is being removed") : t("{n} lines are being removed", { n: countWord(n) });
+      return one ? t("One line is being removed") : t("{n} lines are being removed", { n });
     default:
-      return one ? t("One line has not synced yet") : t("{n} lines have not synced yet", { n: countWord(n) });
+      return one ? t("One line has not synced yet") : t("{n} lines have not synced yet", { n });
   }
 }
 
 function rest(state, n) {
-  const k = countWord(n);
   switch (state) {
     case "ok":
-      return t("{n} working", { n: k });
+      return t("{n} working", { n });
     case "paused":
-      return t("{n} paused", { n: k });
+      return t("{n} paused", { n });
     case "retiring":
-      return t("{n} being removed", { n: k });
+      return t("{n} being removed", { n });
     default:
-      return t("{n} not synced yet", { n: k });
+      return t("{n} not synced yet", { n });
   }
 }
 
