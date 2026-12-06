@@ -1,23 +1,95 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="76" height="76" alt="">
+
 # calsync
 
-**One-way calendar sync that you host yourself.** calsync keeps a CalDAV
-calendar (iCloud, iCloud China, Radicale, …) continuously in step with a
-Google Calendar — events, recurrence, per-instance changes and alerts — and
-never touches anything it did not create.
+**One-way calendar sync that you host yourself.**<br>
+Google Calendar → iCloud or any CalDAV calendar, with the alerts intact.
+
+[![CI](https://github.com/Aryous/calsync/actions/workflows/ci.yml/badge.svg)](https://github.com/Aryous/calsync/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2563eb.svg)](LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab.svg)](pyproject.toml)
+
+**English** · [简体中文](README.zh-CN.md)
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/map-dark.png">
+  <img src="docs/images/en/map.png" width="900" alt="The calsync web UI: Google calendars on the left, iCloud calendars on the right, and a wire for each sync line through calsync in the middle">
+</picture>
+
+</div>
+
+<br>
+
+calsync keeps a CalDAV calendar (iCloud, iCloud China, Radicale, …)
+continuously in step with a Google Calendar — events, recurrence,
+per-instance changes and alerts — and never touches anything it did not
+create. It runs on your own computer, costs a handful of requests per minute
+when nothing changes, and comes with a web UI, a scriptable command line and
+push notifications.
 
 ```
 Google Calendar ──► calsync (your machine) ──► iCloud / any CalDAV ──► iPhone, Mac, …
    you write here       incremental, safe         people read here
 ```
 
-> **Status: early.** The sync engine, the `calsync` command line (with
-> `--json` for scripts and [AI agents](docs/agent-cli.md)), the
-> `calsync daemon` background process with push notifications, and the
-> launchd service installer are complete and tested, and so is the web UI (the
-> sync map, the calendar, activity and settings). With write access, calsync
-> also creates, changes (by form or by dragging) and deletes the Google
-> originals, from the web UI or the command line, and agents can write many
-> events in one idempotent batch (see [Roadmap](docs/ROADMAP.md)).
+## Highlights
+
+- **Alerts arrive.** Reminders are first-class data: every copy rings at the
+  same time as its Google original, including each edited occurrence of a
+  repeating event.
+- **Safe by construction.** calsync only touches events it created, holds back
+  large deletes until you confirm them, and keeps the last good copy when the
+  source cannot be read in full.
+- **Strictly one way.** A copy changed or deleted on the target is put back on
+  the next check, so the Google calendar stays the single source of truth.
+- **See every delivery.** The web UI draws your sync lines as a map, shows
+  each event's delivery state in six calendar views, and logs every change.
+- **Write back to Google.** Create, change (by form or by dragging) and delete
+  the originals from the web UI or the command line.
+- **Made for scripts and AI agents.** Every command has `--json`; config
+  changes are validated, backed up, recorded and undoable
+  ([agent guide](docs/agent-cli.md)).
+- **Private.** Self-hosted, credentials kept in the macOS Keychain, and a web page
+  that loads nothing from the internet.
+
+## A look around
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/en/calendar.png" alt="The calendar tab in week view">
+      <p><b>The calendar</b> — day, two days, week, two weeks, month and list, one layer per target calendar and a delivery state on every event.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/en/event.png" alt="An event's detail next to the calendar">
+      <p><b>Every event, traced</b> — where it comes from, where it was delivered, and the Google original next to each copy.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/en/activity.png" alt="The activity timeline">
+      <p><b>Activity</b> — what calsync changed, its syncs and your config changes, newest first and a page at a time.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/en/attention.png" alt="The sync map with an expired sign-in and held-back deletes">
+      <p><b>When it needs you</b> — an expired sign-in or held-back deletes become a card that says what happened and what to do.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/en/phone.png" width="300" alt="The sync map on a phone"><br>
+  <sub>Phone-first, light and dark, Chinese and English.</sub>
+</p>
+
+> **Status:** young, complete and tested. The sync engine, the command line,
+> the background daemon with push notifications, the launchd service and the
+> web UI are done and covered by more than 2,200 tests; see the
+> [roadmap](docs/ROADMAP.md) for what comes next.
 
 ---
 
@@ -225,9 +297,9 @@ username = "you@icloud.com"        # your Apple ID
 credential = { backend = "keychain", ref = "calsync/me-icloud" }
 
 [[rules]]
-name = "family"
-source = { account = "me-google", calendar = "Family" }      # name or calendar ID
-target = { account = "me-icloud", calendar = "Family", create_if_missing = true }
+name = "life"
+source = { account = "me-google", calendar = "Life" }        # name or calendar ID
+target = { account = "me-icloud", calendar = "Life", create_if_missing = true }
 ```
 
 ```sh
@@ -451,7 +523,7 @@ calsync rule add work --source me-google:Work --target me-icloud:Work --create-t
 calsync rule add work --source me-google:Work --target me-icloud:Work --create-target --content busy
 calsync rule set work window 30d:365d           # also alarms, fields.*, delete_guard.*, paused
 calsync rule remove work [--delete-copies]
-calsync pause family                            # no cycle syncs it until: calsync resume family
+calsync pause life                              # no cycle syncs it until: calsync resume life
 calsync account add kid-icloud --provider caldav --server-url icloud --username kid@icloud.com
 calsync account remove kid-icloud
 calsync config history                          # who changed what, newest first
@@ -511,8 +583,8 @@ at once.
 ```sh
 calsync daemon                 # sync on a schedule until SIGTERM or Ctrl-C
 calsync trigger                # ask it for a cycle now (all rules)
-calsync trigger --rule family  # just this rule
-calsync trigger --rule family --wait --json   # and wait for that cycle's result
+calsync trigger --rule life    # just this rule
+calsync trigger --rule life --wait --json     # and wait for that cycle's result
 ```
 
 `calsync daemon` runs one cycle at once, then one after every wait of
@@ -659,7 +731,7 @@ language = "en"                                    # "zh" (the default) or "en"
 
 ## Web UI
 
-![The sync map with the calendar below it](docs/images/web-map.png)
+![The sync map with the calendar below it](docs/images/en/map.png)
 
 The daemon serves a web page that shows where your events flow and lets you
 change it:

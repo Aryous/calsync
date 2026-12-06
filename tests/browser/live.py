@@ -123,6 +123,46 @@ target = { account = "icloud-me", calendar = "我的日历" }
 """
 
 
+# The seeded names in English, for the English README's screenshots (``LiveDaemon(english=True)``):
+# the same calendars, events and places, so an English page shows no Chinese data.
+ENGLISH = {
+    "生活": "Life",
+    "课程": "Classes",
+    "中国节假日": "Holidays",
+    "工作": "Work",
+    "共享日历": "Shared",
+    "我的日历": "Mine",
+    "晨跑": "Morning run",
+    "视频通话": "Video call",
+    "社区活动": "Community meetup",
+    "社区中心": "Community centre",
+    "交物业费": "Pay the rent",
+    "周五聚餐": "Friday dinner",
+    "老地方餐厅": "The usual place",
+    "钢琴课": "Piano lesson",
+    "少年宫": "Music school",
+    "项目例会": "Project sync",
+    "团建": "Team outing",
+    "周会": "Weekly meeting",
+    "设计评审": "Design review",
+    "3 号会议室": "Room 3",
+    "客户电话": "Client call",
+    "和朋友吃午饭": "Lunch with friends",
+    "国贸": "Downtown",
+}
+
+
+def in_english(text: str) -> str:
+    return ENGLISH.get(text, text)
+
+
+def english_config(config: str) -> str:
+    """``config`` with the seeded calendar names in English."""
+    for zh, en in ENGLISH.items():
+        config = config.replace(f'"{zh}"', f'"{en}"')
+    return config
+
+
 def _at(day: str, hm: str) -> str:
     return f"{day}T{hm}:00{OFFSET}"
 
@@ -147,23 +187,23 @@ MAIN_EMAIL = "alex@example.com"
 WORK_EMAIL = "alex@work.example.com"
 
 
-def seed_personal(fake: FakeGoogle) -> None:
+def seed_personal(fake: FakeGoogle, tr: Callable[[str], str] = str) -> None:
     fake.add_calendar(MAIN_EMAIL, MAIN_EMAIL, primary=True)
-    fake.add_calendar(FAMILY, "生活")
-    fake.add_calendar(SCHOOL, "课程")
-    fake.add_calendar(HOLIDAYS, "中国节假日", access_role="reader")
+    fake.add_calendar(FAMILY, tr("生活"))
+    fake.add_calendar(SCHOOL, tr("课程"))
+    fake.add_calendar(HOLIDAYS, tr("中国节假日"), access_role="reader")
     # 晨跑: Mondays, Wednesdays and Fridays since 5 October; this Wednesday's run is half an hour later.
     fake.put_event(
         FAMILY,
         _timed(
-            "run", "晨跑", "2026-10-05", "07:00", "07:45", recurrence=["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"]
+            "run", tr("晨跑"), "2026-10-05", "07:00", "07:45", recurrence=["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"]
         ),
     )
     fake.put_event(
         FAMILY,
         _timed(
             "run_20261027T230000Z",
-            "晨跑",
+            tr("晨跑"),
             "2026-10-28",
             "07:30",
             "08:15",
@@ -171,37 +211,43 @@ def seed_personal(fake: FakeGoogle) -> None:
             originalStartTime={"dateTime": _at("2026-10-28", "07:00"), "timeZone": ZONE},
         ),
     )
-    fake.put_event(FAMILY, _timed("call", "视频通话", "2026-10-26", "19:30", "20:15"))
-    fake.put_event(FAMILY, _timed("dentist", "社区活动", "2026-10-27", "14:00", "15:00", location="社区中心"))
-    fake.put_event(FAMILY, _all_day("fees", "交物业费", "2026-10-29", "2026-10-30"))
+    fake.put_event(FAMILY, _timed("call", tr("视频通话"), "2026-10-26", "19:30", "20:15"))
     fake.put_event(
-        FAMILY, _timed("dinner", "周五聚餐", "2026-10-30", "19:00", "21:00", location="老地方餐厅")
+        FAMILY, _timed("dentist", tr("社区活动"), "2026-10-27", "14:00", "15:00", location=tr("社区中心"))
+    )
+    fake.put_event(FAMILY, _all_day("fees", tr("交物业费"), "2026-10-29", "2026-10-30"))
+    fake.put_event(
+        FAMILY, _timed("dinner", tr("周五聚餐"), "2026-10-30", "19:00", "21:00", location=tr("老地方餐厅"))
     )
     fake.put_event(
         SCHOOL,
         _timed(
             "piano",
-            "钢琴课",
+            tr("钢琴课"),
             "2026-10-06",
             "18:30",
             "19:30",
             recurrence=["RRULE:FREQ=WEEKLY;BYDAY=TU,TH"],
-            location="少年宫",
+            location=tr("少年宫"),
         ),
     )
-    fake.put_event(SCHOOL, _timed("meeting", "项目例会", "2026-10-28", "17:00", "18:00"))
-    fake.put_event(SCHOOL, _all_day("outing", "团建", "2026-10-31", "2026-11-01"))
+    fake.put_event(SCHOOL, _timed("meeting", tr("项目例会"), "2026-10-28", "17:00", "18:00"))
+    fake.put_event(SCHOOL, _all_day("outing", tr("团建"), "2026-10-31", "2026-11-01"))
 
 
-def seed_work(fake: FakeGoogle) -> None:
+def seed_work(fake: FakeGoogle, tr: Callable[[str], str] = str) -> None:
     fake.add_calendar(WORK_EMAIL, WORK_EMAIL, primary=True)
-    fake.add_calendar(WORK, "工作")
+    fake.add_calendar(WORK, tr("工作"))
     fake.put_event(
         WORK,
-        _timed("weekly", "周会", "2026-10-05", "09:30", "10:30", recurrence=["RRULE:FREQ=WEEKLY;BYDAY=MO"]),
+        _timed(
+            "weekly", tr("周会"), "2026-10-05", "09:30", "10:30", recurrence=["RRULE:FREQ=WEEKLY;BYDAY=MO"]
+        ),
     )
-    fake.put_event(WORK, _timed("review", "设计评审", "2026-10-27", "10:00", "11:30", location="3 号会议室"))
-    fake.put_event(WORK, _timed("client", "客户电话", "2026-10-28", "14:00", "15:00"))
+    fake.put_event(
+        WORK, _timed("review", tr("设计评审"), "2026-10-27", "10:00", "11:30", location=tr("3 号会议室"))
+    )
+    fake.put_event(WORK, _timed("client", tr("客户电话"), "2026-10-28", "14:00", "15:00"))
 
 
 # The seeded accounts without a single line (the map's empty state).
@@ -222,8 +268,8 @@ credential = { backend = "env", ref = "UNUSED" }
 """
 
 
-def pending_event() -> dict[str, Any]:
-    return _timed("lunch", PENDING_TITLE, "2026-10-26", "12:30", "13:30", location="国贸")
+def pending_event(tr: Callable[[str], str] = str) -> dict[str, Any]:
+    return _timed("lunch", tr(PENDING_TITLE), "2026-10-26", "12:30", "13:30", location=tr("国贸"))
 
 
 @dataclass
@@ -276,13 +322,13 @@ class World:
     refused: set[str] = field(default_factory=set)
 
     @classmethod
-    def seeded(cls) -> World:
+    def seeded(cls, tr: Callable[[str], str] = str) -> World:
         main, work = FakeGoogle(), FakeGoogle()
-        seed_personal(main)
-        seed_work(work)
+        seed_personal(main, tr)
+        seed_work(work, tr)
         home, mine = FakeTarget(), FakeTarget()
-        home.add_calendar("共享日历")
-        mine.add_calendar("我的日历")
+        home.add_calendar(tr("共享日历"))
+        mine.add_calendar(tr("我的日历"))
         return cls(google={"main": main, "work": work}, targets={"icloud-shared": home, "icloud-me": mine})
 
     async def factory(self, config: Config, names: set[str], *, log: RequestLog | None = None) -> Adapters:
@@ -365,14 +411,25 @@ class LiveDaemon:
     fixture), so the session's stays as seeded.
     """
 
-    def __init__(self, root: Path, *, config: str = CONFIG, now: datetime = NOW, stage: bool = True) -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        config: str = CONFIG,
+        now: datetime = NOW,
+        stage: bool = True,
+        english: bool = False,
+    ) -> None:
         self.root = root
         self.stage = stage  # stage the pending change (needs the seeded rules)
+        self.tr: Callable[[str], str] = in_english if english else str
+        if english:
+            config = english_config(config)
         self.state_dir = root  # short (under /tmp): the API socket's path must fit 104 bytes
         self.config_path = root / "config.toml"
         self.config_path.write_text(config, encoding="utf-8")
         self.clock = LiveClock(now)
-        self.world = World.seeded()
+        self.world = World.seeded(self.tr)
         self.key = auth.load_or_create_key(self.state_dir)
         parsed = configfile.validate_text(config, root)
         self.daemon = Daemon(
@@ -468,7 +525,7 @@ class LiveDaemon:
     def _stage_pending(self) -> None:
         """One change pending delivery: a new event in 生活, delivered by ``life-shared`` only,
         so ``life-me`` still owes it to 我的日历."""
-        self.in_loop(lambda: self.world.google["main"].put_event(FAMILY, pending_event()))
+        self.in_loop(lambda: self.world.google["main"].put_event(FAMILY, pending_event(self.tr)))
         result = self.op("trigger", {"rule": "life-shared", "wait": True, "timeout": 30})
         assert result.data.get("ran") is True, result.to_json()
 
