@@ -54,7 +54,7 @@ function decode(part) {
   }
 }
 
-/** The route of a location hash ("#/rule/family"), or null when no route matches. */
+/** The route of a location hash ("#/rule/life"), or null when no route matches. */
 export function parseRoute(hash) {
   const raw = (hash || "").replace(/^#/, "");
   const [path, search = ""] = raw.split("?", 2);

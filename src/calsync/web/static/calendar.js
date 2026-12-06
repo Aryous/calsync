@@ -1,4 +1,4 @@
-// The calendar tab: the events calsync syncs, as the family's iPhones will show them, in six views
+// The calendar tab: the events calsync syncs, as the target calendars will show them, in six views
 // (日 / 双日 / 周 / 双周 / 月 / 列表; the phone has no 周 and 双周), with a layer per target calendar
 // and each event's delivery state on its block. Events come from GET /api/events for the visible
 // range, cached per range and read again after a cycle or a change of the lines. Times are local.
@@ -196,7 +196,7 @@ function stateWord(look) {
   return "";
 }
 
-/** "晨跑, 07:00–07:45, 家庭日程, 等待送达": what a block says to a screen reader. */
+/** "晨跑, 07:00–07:45, 生活, 等待送达": what a block says to a screen reader. */
 function eventLabel(e, colourName) {
   const time = e.all_day ? t("All day") : `${clockTime(e.s)}–${clockTime(e.e)}`;
   return [e.title, time, colourName, stateWord(e.look)].filter(Boolean).join(", ");

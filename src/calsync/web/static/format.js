@@ -114,9 +114,9 @@ export function calendarTitle(account, name) {
 }
 
 /** A calendar's name with its account. Visible text (beside the service icon, which
- * icons.js CalendarName draws): "家庭日程 · personal". With ``plain`` — text where no icon can
+ * icons.js CalendarName draws): "生活 · me-google". With ``plain`` — text where no icon can
  * go (an SVG <title>, a title attribute, an aria-label) — the service is spelled out first:
- * "Google · personal · 家庭日程". */
+ * "Google · me-google · 生活". */
 export function calendarLabel({ service, account, name }, { plain = false } = {}) {
   const title = calendarTitle(account, name);
   if (plain) return [service ? serviceShort(service) : "", accountLabel(account), title].filter(Boolean).join(" · ");

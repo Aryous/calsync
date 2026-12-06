@@ -68,7 +68,7 @@ export function End({ status, spec, fallback }) {
       account=${spec.account} name=${spec.calendar_name || calendarNameOf(status, spec.account, spec.calendar)}/>`;
 }
 
-/** The line as a chip: [icon] 家庭日程 · personal → [icon] 家庭 · family-icloud. */
+/** The line as a chip: [icon] 生活 · me-google → [icon] 生活 · me-icloud. */
 export function RouteChip({ status, rule }) {
   return html`<div class="route-chip">
     <${End} status=${status} spec=${rule.source} fallback="google"/>

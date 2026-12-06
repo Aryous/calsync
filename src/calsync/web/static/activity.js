@@ -1,6 +1,6 @@
 // The activity tab: one timeline, newest first and grouped by local day, of what calsync did —
 // the changes it delivered (GET /api/changes: created, updated with what changed, deleted,
-// changed back after an iPhone edit, deletes approved, a delete guard raised), its sync cycles
+// changed back after an edit to the copy, deletes approved, a delete guard raised), its sync cycles
 // (GET /api/runs, the runs of one cycle as one row; quiet cycles of a day folded into one) and
 // the config's changes (GET /api/config/history) and the writes to Google made through calsync
 // (GET /api/writes: from this page or the terminal). Filters: 全部 / 改动 / 同步 / 异常. A long
@@ -92,7 +92,7 @@ function updateText(fields) {
   return t("{what} changed to {after} · it was {before}", { what: fieldName(name), after: fieldValue(name, after), before: fieldValue(name, before) });
 }
 
-/** "iPhone 上改成了 16:30；Google 里是 16:00" for a change made on the target and changed back. */
+/** "副本的时间被改成了 16:30；Google 里是 16:00" for a change made on the target and changed back. */
 function revertText(fields) {
   const names = Object.keys(fields || {});
   if (!names.length) return "";
