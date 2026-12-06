@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a problem with syncing, the CLI, daemon, or web UI
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please do not paste real calendar titles, emails, tokens, Bark URLs, or unredacted
+        `CALSYNC_DEBUG=1` logs. Replace private details with synthetic placeholders.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behaviour and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `calsync ...`
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: calsync version
+      description: Output of `calsync --version` (or commit SHA).
+      placeholder: calsync 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, and target CalDAV server (e.g. macOS 15, Python 3.12, iCloud China / Radicale).
+      placeholder: macOS 15, Python 3.12, iCloud Global
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or output (redacted)
+      description: Redacted daemon log lines, CLI exit code, or browser console errors.
+      render: shell

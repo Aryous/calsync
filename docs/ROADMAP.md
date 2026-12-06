@@ -84,10 +84,10 @@ The feasibility review of concept v4 is in
 - **Phase B — the GUI rewrite (done).** The sync map as home page and
   configuration surface (lines, calendars, accounts, settings, a new line with
   a preview), the result sentence and attention cards, the calendar in six
-  views with delivery states and the event detail, the activity timeline, the
-  account wizard and the blocked-delete approval; phone-first, Chinese by
-  default, built on the phase A operations. No secret is typed into the
-  browser: steps that need a person show the command to run. See
+  views with delivery states and the event detail, the activity timeline (with
+  pagination), the account wizard and the blocked-delete approval; phone-first,
+  Chinese by default, built on the phase A operations. No secret is typed into
+  the browser: steps that need a person show the command to run. See
   [`DESIGN.md`](../DESIGN.md).
 - **Phase C — writing originals (done).** Write access per account
   (`calsync auth <account> --write`); creating, changing (this occurrence or
@@ -114,9 +114,11 @@ The feasibility review of concept v4 is in
 - **Hosted multi-tenant service** (keeper.sh style): a separate decision —
   operating servers and holding other people's calendar data. Not planned.
 
-## Before the first public release
+## First public release (done)
 
-- Choose a license (MIT or Apache-2.0).
-- History was rewritten to remove personal data; delete and recreate the
-  GitHub repository before making it public so old commit IDs are gone.
-- README screenshots, contribution guide, issue templates.
+- MIT license ([`LICENSE`](../LICENSE)) and third-party notices.
+- History rewritten to remove personal data; clean public repository published
+  at `Aryous/calsync`.
+- Bilingual READMEs (`README.md`, `README.zh-CN.md`) with automated
+  synthetic-data screenshots, split reference manuals under `docs/`,
+  contribution guide, and GitHub issue templates.
