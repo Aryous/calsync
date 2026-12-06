@@ -34,6 +34,7 @@ relative's iPhone. That use case sets the priorities:
 | `docs/agent-cli.md` | the CLI contract for AI agents: JSON shapes, exit codes, `needs_human`, approving. Keep it in step with `--help` and the `to_json` methods |
 | `docs/ROADMAP.md` | what is done, next, later; product decisions for the web UI |
 | `README.md` | user-facing behaviour; keep it accurate when behaviour changes |
+| `README.zh-CN.md` | the Chinese overview (quick start, web UI, safety); links to `README.md` for the reference. Keep both in step. Their screenshots come from `tests/browser/test_readme_shots.py` (synthetic data only) |
 
 ## 3. Architecture
 
