@@ -288,6 +288,66 @@ def test_a_short_timeline_has_no_pager(open_page: OpenPage) -> None:
     expect(pager(page)).to_have_count(0)
 
 
+def test_failed_or_blocked_cycle_with_no_changes_omits_sync_done(open_page: OpenPage) -> None:
+    """A cycle that only failed (or was blocked) with zero changes shows its problem row, not an
+    extra '同步完成 · 0 处改动' row, and is not counted as a quiet check either."""
+    runs = [
+        {
+            "id": 801,
+            "rule": "work-me",
+            "started_at": "2026-10-26T03:00:00+00:00",
+            "finished_at": "2026-10-26T03:00:02+00:00",
+            "duration_ms": 1600,
+            "status": "failed",
+            "created": 0,
+            "updated": 0,
+            "deleted": 0,
+            "failed": 0,
+            "reverted": 0,
+            "requests": 1,
+            "error_kind": "auth",
+            "error_account": "work",
+        },
+        {
+            "id": 802,
+            "rule": "course-shared",
+            "started_at": "2026-10-26T02:55:00+00:00",
+            "finished_at": "2026-10-26T02:55:01+00:00",
+            "duration_ms": 900,
+            "status": "blocked",
+            "created": 0,
+            "updated": 0,
+            "deleted": 0,
+            "failed": 0,
+            "reverted": 0,
+            "requests": 2,
+        },
+        {
+            "id": 803,
+            "rule": "life-me",
+            "started_at": "2026-10-26T02:50:00+00:00",
+            "finished_at": "2026-10-26T02:50:03+00:00",
+            "duration_ms": 2100,
+            "status": "ok",
+            "created": 1,
+            "updated": 0,
+            "deleted": 0,
+            "failed": 0,
+            "reverted": 0,
+            "requests": 4,
+        },
+    ]
+    page = open_page()
+    page.route(re.compile(r"/api/changes\b"), lambda route: route.fulfill(json={"changes": []}))
+    page.route(re.compile(r"/api/runs\b"), lambda route: route.fulfill(json={"runs": runs}))
+    page.goto("/#/activity")
+    expect(rows(page).filter(has_text="work 的授权失效")).to_have_count(1)
+    expect(rows(page).filter(has_text="删除被拦下了")).to_have_count(1)
+    expect(rows(page).filter(has_text="同步完成")).to_have_count(1)
+    expect(rows(page).filter(has_text="同步完成")).to_contain_text("1 处改动")
+    expect(rows(page).filter(has_text="没有新改动")).to_have_count(0)
+
+
 # ----- blocked deletes ----------------------------------------------------------------------------
 
 
