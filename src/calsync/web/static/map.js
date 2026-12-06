@@ -162,7 +162,7 @@ export function sourceColours(status) {
   return colours;
 }
 
-/** "Google · personal · 家庭日程 → iCloud · family-icloud · 家庭 · 正常". */
+/** "Google · me-google · 生活 → iCloud · me-icloud · 生活 · 正常". */
 export function lineLabel(line) {
   const name = (p) => calendarLabel({ service: p.service, account: p.account, name: p.name }, { plain: true });
   return `${name(line.from)} → ${name(line.to)} · ${healthWord(line.health)}`;

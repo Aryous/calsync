@@ -142,7 +142,7 @@ class OpContext:
 class OpResult:
     op: str
     changed: bool
-    summary: str  # one plain sentence, e.g. 'rule "family" paused'
+    summary: str  # one plain sentence, e.g. 'rule "life" paused'
     diff: str = ""  # unified config diff ("" when nothing changed)
     data: dict[str, Any] = field(default_factory=dict)
     needs_human: dict[str, str] | None = None  # {"command": ..., "reason": ...}
@@ -1016,7 +1016,7 @@ def _ran(cycle: "CycleResult") -> dict[str, Any]:
 
 
 def _ran_summary(cycle: "CycleResult", lead: str = "the cycle ran") -> str:
-    """``the cycle ran: family ok, work failed (auth)`` (rule names and statuses only)."""
+    """``the cycle ran: life ok, work failed (auth)`` (rule names and statuses only)."""
     if not cycle.rules:
         return f"{lead} no rule"
     parts = [

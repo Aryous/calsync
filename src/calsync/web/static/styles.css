@@ -637,6 +637,10 @@ a.ar:hover { background: linear-gradient(90deg, transparent, var(--sunk) 12%, va
 .ar .from .arrow { color: var(--ink-3); margin: 0 2px; }
 .held-sum { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--wait-wash); font-size: 13px; color: var(--ink-2); }
 .held-sum b { font-size: 18px; color: var(--ink); font-weight: 600; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 16px 0 4px; color: var(--ink-3); font-size: 13px; }
+.pager .steps { display: inline-flex; align-items: center; gap: 2px; color: var(--ink-2); }
+.pager .steps .num { min-width: 56px; text-align: center; }
+.pager .per { display: inline-flex; align-items: center; gap: 8px; }
 .held-list { max-height: 44vh; overflow-y: auto; }
 .held-list .row { font-size: 13.5px; }
 .leftover { margin-top: 10px; }
@@ -649,6 +653,8 @@ a.ar:hover { background: linear-gradient(90deg, transparent, var(--sunk) 12%, va
   .ar { grid-template-columns: 44px 28px minmax(0, 1fr); }
   .af .seg { width: 100%; }
   .af .seg button { flex: 1; min-height: 44px; }
+  .pager .btn.icon { width: 44px; height: 44px; }
+  .pager .seg button { min-height: 44px; }
 }
 
 /* ----- the phone: 44 px tap targets ------------------------------------------------------------ */

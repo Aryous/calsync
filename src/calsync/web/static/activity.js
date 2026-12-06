@@ -1,9 +1,10 @@
 // The activity tab: one timeline, newest first and grouped by local day, of what calsync did —
 // the changes it delivered (GET /api/changes: created, updated with what changed, deleted,
-// changed back after an iPhone edit, deletes approved, a delete guard raised), its sync cycles
+// changed back after an edit to the copy, deletes approved, a delete guard raised), its sync cycles
 // (GET /api/runs, the runs of one cycle as one row; quiet cycles of a day folded into one) and
 // the config's changes (GET /api/config/history) and the writes to Google made through calsync
-// (GET /api/writes: from this page or the terminal). Filters: 全部 / 改动 / 同步 / 异常.
+// (GET /api/writes: from this page or the terminal). Filters: 全部 / 改动 / 同步 / 异常. A long
+// timeline is shown a page at a time (10 / 25 / 50 rows, the choice kept in "calsync.activity.size").
 
 import { html, useEffect, useRef, useState } from "/static/vendor/htm-preact-standalone.mjs";
 import { t, getLang } from "/static/i18n.js";
@@ -14,6 +15,17 @@ import { Seg } from "/static/forms/parts.js";
 import { changeText, sourceName } from "/static/forms/settings.js";
 
 const FILTERS = ["all", "changes", "syncs", "problems"];
+const SIZES = [10, 25, 50];
+const SIZE_KEY = "calsync.activity.size";
+
+function storedSize() {
+  try {
+    const n = Number(localStorage.getItem(SIZE_KEY));
+    return SIZES.includes(n) ? n : 25;
+  } catch (e) {
+    return 25;
+  }
+}
 
 // ----- words ---------------------------------------------------------------------------------------
 
@@ -80,7 +92,7 @@ function updateText(fields) {
   return t("{what} changed to {after} · it was {before}", { what: fieldName(name), after: fieldValue(name, after), before: fieldValue(name, before) });
 }
 
-/** "iPhone 上改成了 16:30；Google 里是 16:00" for a change made on the target and changed back. */
+/** "副本的时间被改成了 16:30；Google 里是 16:00" for a change made on the target and changed back. */
 function revertText(fields) {
   const names = Object.keys(fields || {});
   if (!names.length) return "";
@@ -349,12 +361,30 @@ function Row({ item, lines }) {
     : html`<div class="ar" data-kind=${item.kind}>${inner}</div>`;
 }
 
+/** Below the timeline: which rows are shown, previous / next, and the page size. */
+function Pager({ page, pages, size, total, onPage, onSize }) {
+  const from = page * size + 1;
+  const to = Math.min(total, (page + 1) * size);
+  return html`<nav class="pager" data-role="pager" aria-label=${t("Pages")}>
+    <span class="num" data-role="range">${t("{from}–{to} of {total}", { from, to, total })}</span>
+    <span class="steps">
+      <button class="btn icon quiet" type="button" aria-label=${t("Previous page")} disabled=${page === 0} onClick=${() => onPage(page - 1)}><${Icon} name="left"/></button>
+      <span class="num" aria-current="page">${page + 1} / ${pages}</span>
+      <button class="btn icon quiet" type="button" aria-label=${t("Next page")} disabled=${page >= pages - 1} onClick=${() => onPage(page + 1)}><${Icon} name="right"/></button>
+    </span>
+    <span class="per">${t("Per page")}<${Seg} label=${t("Rows per page")} value=${size} onPick=${onSize} options=${SIZES.map((n) => [n, String(n)])}/></span>
+  </nav>`;
+}
+
 export function ActivityPane() {
   const { status } = useStatus();
   const [filter, setFilter] = useState("all");
+  const [size, setSize] = useState(storedSize);
+  const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const reads = useRef(0);
+  const top = useRef(null);
   const cycles = status && status.daemon ? status.daemon.cycles : 0;
   const generated = status ? status.generated_at : "";
 
@@ -375,21 +405,40 @@ export function ActivityPane() {
   const lines = linesOf(status);
   const now = new Date();
   const items = data ? timeline({ ...data, status }).filter((i) => matches(i, filter)) : [];
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const at = Math.min(page, pages - 1); // a refresh can leave fewer pages than the one shown
+  const paged = items.length > SIZES[0];
   const groups = [];
-  for (const item of items) {
+  for (const item of paged ? items.slice(at * size, (at + 1) * size) : items) {
     const day = ymd(item.at);
     const last = groups[groups.length - 1];
     if (last && last.day === day) last.items.push(item);
     else groups.push({ day, at: item.at, items: [item] });
   }
   const names = { all: t("All"), changes: t("Changes"), syncs: t("Syncs"), problems: t("Problems") };
-  return html`<div class="activity">
-    <div class="af"><${Seg} label=${t("Show")} value=${filter} onPick=${setFilter} options=${FILTERS.map((f) => [f, names[f]])}/></div>
+  const pickFilter = (f) => {
+    setFilter(f);
+    setPage(0);
+  };
+  const pickSize = (n) => {
+    setSize(n);
+    setPage(0);
+    try { localStorage.setItem(SIZE_KEY, String(n)); } catch (e) {}
+  };
+  const turn = (p) => {
+    setPage(p);
+    // Turning a page from the bottom of a long list: start reading the new page at its top.
+    const el = top.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  };
+  return html`<div class="activity" ref=${top}>
+    <div class="af"><${Seg} label=${t("Show")} value=${filter} onPick=${pickFilter} options=${FILTERS.map((f) => [f, names[f]])}/></div>
     ${failed && !data ? html`<p class="note">${t("Can't read the activity right now.")}</p>` : null}
     ${data && !groups.length ? html`<p class="hp pad" data-role="empty">${t("Nothing here yet.")}</p>` : null}
     ${groups.map((g) => html`<section class="ad" data-day=${g.day}>
       <h3>${dayHeading(g.at, now)}</h3>
       ${g.items.map((item) => html`<${Row} key=${item.key} item=${item} lines=${lines}/>`)}
     </section>`)}
+    ${paged ? html`<${Pager} page=${at} pages=${pages} size=${size} total=${items.length} onPage=${turn} onSize=${pickSize}/>` : null}
   </div>`;
 }

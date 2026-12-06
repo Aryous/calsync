@@ -74,7 +74,7 @@ def plain_error(exc: BaseException, subject: str, *, account: str | None = None,
     """``"<ExceptionType>: <plain sentence>"`` for text calsync stores and shows (run history,
     ``status``, the API): built from the error's class and config names only, never from the
     exception's text, which can carry request URLs, hrefs and calendar IDs (that text belongs in
-    ``debug.details``). ``subject`` is a phrase of config names, e.g. ``the source of rule "family"``;
+    ``debug.details``). ``subject`` is a phrase of config names, e.g. ``the source of rule "life"``;
     ``account`` names the account whose adapter raised; ``setup``: building that adapter failed."""
     if setup and account is not None:
         if isinstance(exc, AuthError):
