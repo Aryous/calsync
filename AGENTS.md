@@ -33,8 +33,8 @@ relative's iPhone. That use case sets the priorities:
 | `docs/superpowers/plans/2026-10-28-block2-control-ops.md` | phase A: block ② completed (operations, config writes, notifications, service), executed. Historical |
 | `docs/agent-cli.md` | the CLI contract for AI agents: JSON shapes, exit codes, `needs_human`, approving. Keep it in step with `--help` and the `to_json` methods |
 | `docs/ROADMAP.md` | what is done, next, later; product decisions for the web UI |
-| `README.md` | user-facing behaviour; keep it accurate when behaviour changes |
-| `README.zh-CN.md` | the Chinese overview (quick start, web UI, safety); links to `README.md` for the reference. Keep both in step. Their screenshots come from `tests/browser/test_readme_shots.py` (synthetic data only) |
+| `README.md`, `README.zh-CN.md` | English and Chinese landing pages (value prop, screenshots, quick start, safety overview); keep both in step. Screenshots come from `tests/browser/test_readme_shots.py` (synthetic data only) |
+| `docs/configuration.md`, `docs/daemon.md`, `docs/cli.md`, `docs/architecture.md`, `docs/troubleshooting.md` | user-facing reference manuals linked from both READMEs; keep accurate when behaviour changes |
 
 ## 3. Architecture
 
