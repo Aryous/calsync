@@ -43,7 +43,7 @@ def events_of(daemon: LiveDaemon, start: str, end: str) -> list[dict[str, Any]]:
 
 
 def open_calendar(open_page: OpenPage, daemon: LiveDaemon | None = None, **kwargs: Any) -> Page:
-    page = open_page(daemon=daemon, **kwargs) if daemon else open_page(**kwargs)
+    page = open_page(daemon=daemon, path="/#/calendar", **kwargs)
     expect(calendar(page).locator(".cal-frame")).to_have_attribute("aria-busy", "false")
     return page
 
@@ -142,6 +142,10 @@ def test_a_pending_event_is_marked_as_the_api_says(open_page: OpenPage, live: Li
 def test_layers_hide_their_events(open_page: OpenPage) -> None:
     page = open_calendar(open_page)
     layers = calendar(page).locator(".layers")
+    toggle = calendar(page).locator('[aria-controls="calendar-layers"]')
+    expect(layers).to_be_hidden(timeout=1000)
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
     mine = layers.locator(".layer", has_text="我的日历")
     home = layers.locator(".layer", has_text="共享日历")
     expect(mine.locator("svg.svc")).to_have_attribute("aria-label", "iCloud 日历")
@@ -151,6 +155,10 @@ def test_layers_hide_their_events(open_page: OpenPage) -> None:
     expect(block(page, "周会")).to_have_count(0)  # only 我的日历 has it
     expect(block(page, "晨跑").first).to_be_visible()  # 共享日历 has it too
     expect(calendar(page).locator('[data-role="legend"]')).not_to_contain_text("工作")
+    toggle.click()
+    expect(layers).to_be_hidden()
+    expect(toggle).to_have_class(re.compile(r"\bfiltered\b"))
+    toggle.click()
     home.click()
     expect(block(page, "晨跑")).to_have_count(0)
     mine.click()
@@ -232,6 +240,12 @@ def test_the_phone_has_no_week_views(open_page: OpenPage) -> None:
     views = calendar(page).locator(".seg.views button")
     expect(views).to_have_text(["日", "双日", "月", "列表"])
     expect(view_button(page, "日")).to_have_attribute("aria-pressed", "true")
+    strip = calendar(page).locator(".tg-head .dh")
+    expect(strip).to_have_count(7, timeout=1000)
+    strip.nth(3).click()
+    expect(strip.nth(3)).to_have_attribute("aria-pressed", "true")
+    expect(calendar(page).locator(".tg-all")).to_contain_text("交物业费")
+    expect(calendar(page).locator(".dcol")).to_have_count(1)
 
 
 @pytest.mark.parametrize("name", ["日", "月", "列表"])
@@ -245,8 +259,8 @@ def test_nothing_overflows_at_360(open_page: OpenPage, name: str) -> None:
 
 @pytest.mark.parametrize("viewport", [PHONE, {"width": 1440, "height": 900}], ids=["phone", "desktop"])
 def test_blocks_sit_on_their_hour_lines(open_page: OpenPage, viewport: dict[str, int]) -> None:
-    """A block's top is its start hour times the grid's hour height (44 px on the phone, 48 on the
-    desktop), so the 19:30 call starts half way between the 19:00 and 20:00 lines."""
+    """A block's top is its start hour times the grid's hour height, so
+    the 19:30 call starts half way between the 19:00 and 20:00 lines."""
     page = open_calendar(open_page, viewport=viewport, has_touch=viewport is PHONE)
     show(page, "日")
     call = calendar(page).locator(".ev", has_text="视频通话")

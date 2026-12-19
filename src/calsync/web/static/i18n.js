@@ -5,6 +5,22 @@
 
 const zh = {
   // shell
+  "Overview": "概览",
+  "Dark mode": "深色模式",
+  "Light mode": "浅色模式",
+  "Sync activity": "同步活动",
+  "View calendar": "查看日历",
+  "Yesterday": "昨天",
+  "Synced": "已同步",
+  "Waiting to sync": "等待同步",
+  "Sync failed": "同步失败",
+  "Pending review": "待确认",
+  "Removing": "移除中",
+  "Unknown": "状态未知",
+  "No line": "无线路",
+  "No events on this day.": "这天没有日程。",
+  "Loading events…": "正在读取日程…",
+  "Select a date": "选择日期",
   "Sync now": "立即同步",
   "Syncing…": "同步中…",
   "Settings": "设置",

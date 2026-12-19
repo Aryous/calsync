@@ -1,6 +1,4 @@
-// calsync web UI (concept v4, the sync map): the root component, the hash router, the polled
-// status and the page layout. Later modules fill the map (map.js), the inspectors (inspector.js,
-// forms/*), the calendar (calendar.js) and the activity (activity.js).
+// The three primary views share one status poller, the sync action and the inspector router.
 
 import { html, render, useCallback, useEffect, useLayoutEffect, useRef, useState } from "/static/vendor/htm-preact-standalone.mjs";
 import { t, getLang } from "/static/i18n.js";
@@ -10,14 +8,16 @@ import { CalendarName, Icon, Mark, Service, Sprite } from "/static/icons.js";
 import { Command } from "/static/command.js";
 import { SyncMap } from "/static/map.js";
 import { CalendarPane } from "/static/calendar.js";
+import { Agenda } from "/static/agenda.js";
 import { ActivityPane } from "/static/activity.js";
 import { Inspector } from "/static/inspector.js";
-import { headline } from "/static/sentence.js";
+import { headline, lineCounts } from "/static/sentence.js";
 import { authReasons } from "/static/forms/parts.js";
 
 // ----- router ---------------------------------------------------------------------------------
-// #/                              the map (no inspector)
-// #/activity                      the map with the 活动 tab selected
+// #/                              overview: map, status and daily agenda
+// #/calendar                      full calendar (different from the calendar inspector)
+// #/activity                      sync history
 // #/rule/<name>                   a line's inspector
 // #/calendar/<account>/<id>       a calendar's inspector
 // #/account/<name>                an account's inspector
@@ -31,6 +31,7 @@ import { authReasons } from "/static/forms/parts.js";
 // Anything else is replaced by #/. Segments are URI-encoded; "?k=v" after the path is ``query``.
 
 const ROUTES = [
+  [/^\/calendar$/, () => ({ name: "schedule" })],
   [/^\/activity$/, () => ({ name: "activity" })],
   [/^\/rule\/([^/]+)$/, (m) => ({ name: "rule", rule: m[1] })],
   [/^\/calendar\/([^/]+)\/([^/]+)$/, (m) => ({ name: "calendar", account: m[1], calendar: m[2] })],
@@ -70,9 +71,11 @@ export function parseRoute(hash) {
   return null;
 }
 
-/** Inspector routes: every route but the map itself and its activity tab. */
+const SECTIONS = { root: "overview", schedule: "calendar", activity: "activity" };
+
+/** Detail URLs keep the current top-level view underneath the inspector. */
 export function opensInspector(route) {
-  return route.name !== "root" && route.name !== "activity";
+  return !Object.hasOwn(SECTIONS, route.name);
 }
 
 // Closing an inspector returns to the map entry it was opened from, so the browser's Back never
@@ -217,18 +220,75 @@ function SyncButton({ onResult, busy, setBusy }) {
     }
   };
 
-  return html`<button class=${pending ? "btn busy" : "btn"} type="button" aria-label=${label}
+  return html`<button class=${pending ? "btn primary sync busy" : "btn primary sync"} type="button" aria-label=${label}
       aria-busy=${pending ? "true" : "false"} aria-disabled=${pending ? "true" : "false"} onClick=${run}>
     <${Icon} name="sync"/><span class="lbl">${label}</span>
   </button>`;
 }
 
-function Header({ onResult, busy, setBusy }) {
+function Appearance() {
+  const root = document.documentElement;
+  const [dark, setDark] = useState(() => root.dataset.theme === "dark");
+  useEffect(() => {
+    const updates = new MutationObserver(() => setDark(root.dataset.theme === "dark"));
+    updates.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => updates.disconnect();
+  }, []);
+  const label = dark ? t("Light mode") : t("Dark mode");
+  const toggle = () => {
+    const theme = dark ? "light" : "dark";
+    root.dataset.theme = theme;
+    root.dataset.appearance = "manual";
+    try { localStorage.setItem("calsync.theme", theme); } catch (e) { /* private browsing */ }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("theme")) {
+      url.searchParams.set("theme", theme);
+      window.history.replaceState(window.history.state, "", url);
+    }
+  };
+  return html`<button class="btn icon quiet" type="button" onClick=${toggle} title=${label} aria-label=${label}>
+    <${Icon} name=${dark ? "sun" : "moon"}/>
+  </button>`;
+}
+
+const TABS = ["overview", "calendar", "activity"];
+function selectTab(id) {
+  window.location.hash = id === "overview" ? "#/" : "#/" + id;
+}
+
+function Navigation({ tab }) {
+  const names = { overview: t("Overview"), calendar: t("Calendar"), activity: t("Activity") };
+  const move = (e) => {
+    const index = TABS.indexOf(tab);
+    const moves = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 };
+    if (!Object.hasOwn(moves, e.key)) return;
+    e.preventDefault();
+    const id = TABS[(moves[e.key] + TABS.length) % TABS.length];
+    selectTab(id);
+    document.getElementById("tab-" + id).focus({ preventScroll: true });
+  };
+  return html`<div class="tabs" role="tablist" aria-label="calsync" onKeyDown=${move}>
+    ${TABS.map((id) => html`<button key=${id} class="tab" type="button" role="tab" id=${`tab-${id}`}
+        aria-selected=${tab === id ? "true" : "false"} aria-controls=${`pane-${id}`}
+        tabindex=${tab === id ? "0" : "-1"} onClick=${() => selectTab(id)}>
+      <${Icon} name=${id}/>${names[id]}
+    </button>`)}
+  </div>`;
+}
+
+function Header({ tab, onResult, busy, setBusy }) {
   return html`<header class="top">
-    <a class="brand" href="#/"><${Mark}/>calsync</a>
+    <div class="identity">
+      <a class="brand" href="#/"><${Mark}/>calsync</a>
+      <a class="new-line" href="#/new" aria-label=${t("New line")} title=${t("New line")}>
+        <${Icon} name="plus"/><span>${t("New line")}</span>
+      </a>
+    </div>
+    <${Navigation} tab=${tab}/>
     <div class="top-r">
+      <${Appearance}/>
+      <a class="btn icon quiet" href="#/settings" aria-label=${t("Settings")} title=${t("Settings")}><${Icon} name="sliders"/></a>
       <${SyncButton} onResult=${onResult} busy=${busy} setBusy=${setBusy}/>
-      <a class="btn icon" href="#/settings" aria-label=${t("Settings")}><${Icon} name="gear"/></a>
     </div>
   </header>`;
 }
@@ -247,7 +307,7 @@ function withSlot(template, slot, node) {
 }
 
 function joined(parts) {
-  return parts.map((part, i) => html`${i ? " · " : ""}${part}`);
+  return parts.map((part, i) => html`${i ? html`<span class="sep"> · </span>` : null}<span>${part}</span>`);
 }
 
 /** No line yet: what to do first (the concept's 连接 … 账号 and 新线路), as links. */
@@ -268,13 +328,7 @@ function detailParts(status, cycleRunning) {
   else if (summary.last_sync_at) parts.push(t("Synced {when}", { when: ago(summary.last_sync_at) }));
   const n = summary.delivered_today || 0;
   if (n > 0) {
-    // The count is evidence: it opens the activity behind it, and brings the tabs into view
-    // (here, on the click: coming back to #/activity from an inspector must not scroll).
-    const show = () => window.requestAnimationFrame(() => {
-      const lower = document.getElementById("lower");
-      if (lower) lower.scrollIntoView({ block: "start" });
-    });
-    const changes = html`<a class="num" href="#/activity" onClick=${show}>${n === 1 ? t("1 change") : t("{n} changes", { n })}</a>`;
+    const changes = html`<a class="num" href="#/activity">${n === 1 ? t("1 change") : t("{n} changes", { n })}</a>`;
     parts.push(withSlot(t("Delivered {changes} today"), "changes", changes));
   } else if (summary.last_sync_at) {
     parts.push(t("Nothing new delivered today"));
@@ -284,7 +338,7 @@ function detailParts(status, cycleRunning) {
   return parts;
 }
 
-function Result({ note }) {
+function Result({ busy }) {
   const { status, error, cycleRunning } = useStatus();
   let title = t("Reading the sync state…");
   let parts = [];
@@ -303,11 +357,12 @@ function Result({ note }) {
     parts = [error.kind === "offline" ? t("Is it running? Retrying") : errorNote(error).text];
     bad = true;
   }
-  // Only the result of 立即同步 is announced (role=status); the ticking "N 分钟前" line is not.
-  return html`<section class="result">
+  const lines = lineCounts(status?.rules || []);
+  const state = error || lines.stopped ? "error" : busy || cycleRunning ? "running"
+    : lines.total && lines.ok === lines.total ? "healthy" : lines.total ? "waiting" : "empty";
+  return html`<section class="result" data-state=${state}>
     <h1>${title}</h1>
     ${parts.length ? html`<p class=${bad ? "detail bad" : "detail"}>${joined(parts)}</p>` : null}
-    <p class=${note && note.bad ? "note bad" : "note"} role="status" aria-live="polite" data-role="result-note">${note ? note.text : ""}</p>
     ${status && !error ? html`<${Attention} status=${status}/>` : null}
   </section>`;
 }
@@ -423,40 +478,6 @@ function Attention({ status }) {
   </div>`;
 }
 
-// ----- lower: 日历 | 活动 --------------------------------------------------------------------
-
-const TABS = ["calendar", "activity"];
-
-function Lower({ route }) {
-  const [tab, setTab] = useState(route.name === "activity" ? "activity" : "calendar");
-  useEffect(() => {
-    if (route.name === "activity") setTab("activity");
-  }, [route.name]);
-  const label = (id) => (id === "calendar" ? t("Calendar") : t("Activity"));
-
-  // The ARIA tabs pattern: one tab stop; ←/→ (wrapping), Home and End move focus and select.
-  const onKeyDown = (e) => {
-    const i = TABS.indexOf(tab);
-    const moves = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 };
-    if (!(e.key in moves)) return;
-    e.preventDefault();
-    const next = TABS[(moves[e.key] + TABS.length) % TABS.length];
-    setTab(next);
-    const button = document.getElementById(`tab-${next}`);
-    if (button) button.focus();
-  };
-
-  return html`<section class="lower" id="lower">
-    <div class="tabs" role="tablist" onKeyDown=${onKeyDown}>
-      ${TABS.map((id) => html`<button class="tab" type="button" role="tab" id=${`tab-${id}`}
-          aria-selected=${tab === id ? "true" : "false"} aria-controls=${`pane-${id}`}
-          tabindex=${tab === id ? "0" : "-1"} onClick=${() => setTab(id)}>${label(id)}</button>`)}
-    </div>
-    ${TABS.map((id) => html`<div class="pane" role="tabpanel" id=${`pane-${id}`} tabindex="0"
-        aria-labelledby=${`tab-${id}`} hidden=${tab !== id}>${id === "calendar" ? html`<${CalendarPane}/>` : tab === "activity" ? html`<${ActivityPane}/>` : null}</div>`)}
-  </section>`;
-}
-
 // ----- footer and root --------------------------------------------------------------------------
 
 function Footer() {
@@ -474,6 +495,18 @@ function Footer() {
 function App() {
   const status = useStatusPoller();
   const [route, closeInspector, replaceRoute] = useRoute();
+  // Keep the originating page mounted throughout an inspector chain. The URL of a
+  // calendar inspector still includes the account and id. A direct detail link opens over home.
+  const page = useRef("overview");
+  if (!opensInspector(route)) page.current = SECTIONS[route.name];
+  const tab = page.current;
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  // Keep view preferences only in this tab, never in storage or the URL.
+  const calendar = useRef({});
+  const showCalendar = (day) => {
+    calendar.current = { ...calendar.current, anchor: day, view: "day" };
+    selectTab("calendar");
+  };
   const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false); // our 立即同步 is running
   const [born, setBorn] = useState(null); // a line just created: {rule, nonce}, for its first comet
@@ -483,18 +516,25 @@ function App() {
   const onResult = useCallback((next) => {
     window.clearTimeout(noteTimer.current);
     setNote(next);
-    if (next) noteTimer.current = window.setTimeout(() => setNote(null), 20_000);
+    if (next) noteTimer.current = window.setTimeout(() => setNote(null), next.bad ? 12_000 : 4_500);
   }, []);
 
   return html`<${StatusContext.Provider} value=${status}>
     <${Sprite}/>
     <div class="wrap">
-      <${Header} onResult=${onResult} busy=${busy} setBusy=${setBusy}/>
+      <${Header} tab=${tab} onResult=${onResult} busy=${busy} setBusy=${setBusy}/>
       <main>
-        <${SyncMap} status=${status.status} route=${opensInspector(route) ? route : null}
-            waving=${busy || status.cycleRunning} stale=${Boolean(status.status && status.error)} born=${born}/>
-        <${Result} note=${note}/>
-        <${Lower} route=${route}/>
+        <p class=${note?.bad ? "sync-note bad" : "sync-note"} role="status" aria-live="polite" data-role="result-note">${note?.text}</p>
+        ${TABS.map((id) => html`<section class="pane" key=${id} role="tabpanel" id=${`pane-${id}`}
+            tabindex="0" aria-labelledby=${`tab-${id}`} hidden=${id !== tab}>
+          ${id !== tab ? null : tab === "overview" ? html`
+            <${SyncMap} status=${status.status} route=${opensInspector(route) ? route : null}
+                waving=${busy || status.cycleRunning} stale=${Boolean(status.status && status.error)} born=${born}/>
+            <${Result} busy=${busy}/>
+            <${Agenda} onCalendar=${showCalendar}/>
+          ` : tab === "calendar" ? html`<${CalendarPane} preferences=${calendar}/>`
+            : html`<${ActivityPane}/>`}
+        </section>`)}
       </main>
       <${Footer}/>
     </div>

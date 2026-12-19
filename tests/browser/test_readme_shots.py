@@ -61,11 +61,6 @@ def _shoot(page: Page, path: str, *, full_page: bool = False) -> None:
     page.screenshot(path=path, full_page=full_page, caret="initial")
 
 
-def _lower_at_top(page: Page) -> None:
-    page.evaluate("document.getElementById('lower').scrollIntoView({block: 'start'})")
-    page.evaluate("window.scrollBy(0, -16)")
-
-
 @pytest.mark.parametrize("readme_live", LANGS, indirect=True)
 def test_readme_screenshots(
     open_page: OpenPage, readme_live: LiveDaemon, request: pytest.FixtureRequest
@@ -74,24 +69,21 @@ def test_readme_screenshots(
     daemon = readme_live
 
     page = _open(open_page, daemon, lang)
-    _shoot(page, _out(lang, "map"))
+    _shoot(page, _out(lang, "map"), full_page=True)
 
     page = _open(open_page, daemon, lang, color_scheme="dark")
-    _shoot(page, _out(lang, "map-dark"))
+    _shoot(page, _out(lang, "map-dark"), full_page=True)
 
-    page = _open(open_page, daemon, lang)
+    page = _open(open_page, daemon, lang, path="/#/calendar")
     page.locator("#pane-calendar .ev").first.wait_for()
-    _lower_at_top(page)
     _shoot(page, _out(lang, "calendar"))
 
-    page = _open(open_page, daemon, lang, path=f"/#/event/{DENTIST}")
+    page.evaluate("id => location.hash = '#/event/' + id", DENTIST)
     page.locator("aside.insp .ih button").wait_for(state="visible")
-    _lower_at_top(page)
     _shoot(page, _out(lang, "event"))
 
     page = _open(open_page, daemon, lang, path="/#/activity")
     page.locator("#pane-activity .ar").first.wait_for()
-    _lower_at_top(page)
     _shoot(page, _out(lang, "activity"))
 
     page = _open(open_page, daemon, lang, viewport=PHONE)

@@ -59,11 +59,17 @@ export function Inspector({ route, open, onClose, onCreated, onReplace }) {
     return undefined;
   }, [open, route]);
 
+  // A save may finish after the user has changed pages or opened another form.
+  // Only the inspector that started the operation can navigate on completion.
+  const activeRoute = useRef(null);
+  activeRoute.current = open ? route : null;
   const current = open ? route : lingering ? shown.current : null;
+  const close = () => { if (current === activeRoute.current) onClose(); };
+  const replace = (hash) => { if (current === activeRoute.current) onReplace(hash); };
   const Form = current ? FORMS[current.name] || Placeholder : null;
   return html`<aside class=${open ? "insp open" : "insp"} ref=${panel} tabindex="-1"
       role="dialog" aria-modal="false" aria-labelledby="insp-title" aria-hidden=${open ? "false" : "true"}
       inert=${!open} data-route=${open ? route.name : ""}>
-    ${Form ? html`<${Form} key=${current.key} route=${current} onClose=${onClose} onCreated=${onCreated} onReplace=${onReplace} active=${open}/>` : html`<div class="ih"><div><h2 id="insp-title"></h2></div></div><div class="ib"></div>`}
+    ${Form ? html`<${Form} key=${current.key} route=${current} onClose=${close} onCreated=${onCreated} onReplace=${replace} active=${open}/>` : html`<div class="ih"><div><h2 id="insp-title"></h2></div></div><div class="ib"></div>`}
   </aside>`;
 }

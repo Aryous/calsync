@@ -19,7 +19,7 @@ import { mapModel } from "/static/map.js";
 import { writableCalendars, writeFailure } from "/static/forms/edit.js";
 
 const PHONE = "(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1024px)";
-/** An hour's height in px: the --hourH token as the stylesheet sets it now (44 on the phone). */
+/** An hour's height in px: the --hourH token as the stylesheet sets it now. */
 function hourHeight() {
   const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hourH"));
   return Number.isFinite(value) && value > 0 ? value : 48;
@@ -90,12 +90,12 @@ function monthTitle(d) {
   return d.toLocaleString("en-GB", { month: "long", year: "numeric" });
 }
 
-function shortDay(d) {
+export function shortDay(d) {
   if (getLang() === "zh") return `${d.getMonth() + 1}月${d.getDate()}日`;
   return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
 }
 
-function weekdayName(d) {
+export function weekdayName(d) {
   return [t("Sun"), t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat")][d.getDay()];
 }
 
@@ -122,7 +122,7 @@ export function lookOf(deliveries) {
 }
 
 /** The events of the API, with Dates and the deliveries the shown layers keep. */
-function prepare(events, hidden) {
+export function prepare(events, hidden) {
   return events
     .map((e) => {
       const shown = e.deliveries.filter((d) => !hidden.has(targetKey(d.target)));
@@ -138,13 +138,13 @@ function prepare(events, hidden) {
 }
 
 /** The events on local day ``d`` (an event that crosses midnight is on each day it touches). */
-function on(events, d) {
+export function on(events, d) {
   const start = startOfDay(d);
   const end = addDays(start, 1);
   return events.filter((e) => e.s < end && e.e > start);
 }
 
-const byTime = (a, b) => Number(b.all_day) - Number(a.all_day) || a.s - b.s || b.e - a.e;
+export const byTime = (a, b) => Number(b.all_day) - Number(a.all_day) || a.s - b.s || b.e - a.e;
 
 /** Side-by-side lanes for overlapping timed events: each gets ``lane`` and ``lanes``. */
 export function lanes(events) {
@@ -270,10 +270,14 @@ function TimeGrid({ dayList, events, colourOf, now, onDay, phone, canCreate, dra
     const el = scroller.current;
     if (el) el.scrollTop = Math.max(0, (showNow ? now.getHours() - 3.2 : 7) * hour);
   }, [key, hour]);
+  const strip = phone && dayList.length === 1;
+  const monday = startOfWeek(dayList[0]);
+  const headingDays = strip ? days(monday, addDays(monday, 7)) : dayList;
   const cols = { "--n": String(dayList.length) };
   return html`<div class="tg" style=${cols}>
-    <div class="tg-head"><div></div>
-      ${dayList.map((d) => html`<button type="button" class=${["dh", sameDay(d, now) ? "today" : "", [0, 6].includes(d.getDay()) ? "wknd" : ""].filter(Boolean).join(" ")}
+    <div class=${strip ? "tg-head week-strip" : "tg-head"}>
+      ${strip ? null : html`<div></div>`}
+      ${headingDays.map((d) => html`<button type="button" aria-pressed=${strip ? String(sameDay(d, dayList[0])) : null} class=${["dh", sameDay(d, now) ? "today" : "", [0, 6].includes(d.getDay()) ? "wknd" : ""].filter(Boolean).join(" ")}
           data-day=${ymd(d)} onClick=${() => onDay(d)} aria-label=${t("Open {day}", { day: `${shortDay(d)} ${weekdayName(d)}` })}>
         <span>${weekdayName(d)}</span><b class="num">${d.getDate()}</b></button>`)}
     </div>
@@ -377,7 +381,7 @@ function usePhone() {
 }
 
 /** What the events depend on besides the range: cycles run and the lines' states. */
-function stampOf(status) {
+export function stampOf(status) {
   if (!status) return "";
   const cycles = status.daemon ? status.daemon.cycles : 0;
   return `${cycles}|${(status.rules || []).map((r) => `${r.name}:${r.health}`).join(",")}`;
@@ -422,7 +426,7 @@ function movedTimes(ev, start, end) {
   return { start: start.toISOString(), end: end.toISOString(), all_day: false };
 }
 
-export function CalendarPane() {
+export function CalendarPane({ preferences }) {
   const { status, refresh } = useStatus();
   const [ask, setAsk] = useState(null); // a repeating event dropped: {ev, start, end}
   const [moveNote, setMoveNote] = useState(null); // {text} or {command}
@@ -455,9 +459,13 @@ export function CalendarPane() {
     },
   });
   const phone = usePhone();
-  const [view, setView] = useState(() => (window.matchMedia(PHONE).matches ? "day" : "week"));
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
-  const [hidden, setHidden] = useState(() => new Set());
+  const [view, setView] = useState(() => preferences.current.view || (phone ? "day" : "week"));
+  const [anchor, setAnchor] = useState(() => startOfDay(preferences.current.anchor || new Date()));
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => preferences.current.hidden || new Set());
+  useLayoutEffect(() => {
+    preferences.current = { view, anchor, hidden };
+  }, [view, anchor, hidden]);
   const [data, setData] = useState(null); // {key, events, truncated}
   const [failed, setFailed] = useState(false);
   const cache = useRef(new Map());
@@ -555,6 +563,13 @@ export function CalendarPane() {
   const last = addDays(range.to, -1);
   const rangeText = shownView === "day" ? `${shortDay(anchor)} ${weekdayName(anchor)}` : shownView === "month" ? "" : spanText(range.from, last);
   const titleDay = shownView === "month" ? anchor : range.from;
+  const dayTitle = phone && shownView === "day";
+  const title = dayTitle
+    ? (getLang() === "zh" ? `${monthTitle(anchor)}${anchor.getDate()}日` : `${shortDay(anchor)} ${anchor.getFullYear()}`)
+    : monthTitle(titleDay);
+  const visibleCount = [...layers.keys()].filter((k) => !hidden.has(k)).length;
+  const filtered = visibleCount !== layers.size;
+  const filterLabel = filtered ? `${t("Target calendars shown")} (${visibleCount}/${layers.size})` : t("Target calendars shown");
   const viewNames = { day: t("Day"), "2day": t("2 days"), week: t("Week"), "2week": t("2 weeks"), month: t("Month"), list: t("List") };
 
   let body;
@@ -573,26 +588,32 @@ export function CalendarPane() {
 
   return html`<div class="calendar" data-view=${shownView}>
     <div class="cbar">
-      <div class="ttl"><h2 data-role="cal-title">${monthTitle(titleDay)}</h2><span class="rng num" data-role="cal-range">${rangeText}</span></div>
-      ${canCreate ? html`<a class="btn new-ev" href=${newHref} data-role="new-event"><${Icon} name="plus"/>${t("New event")}</a>` : null}
+      <div class="ttl"><h2 data-role="cal-title">${title}</h2><span class="rng num" data-role="cal-range">${rangeText}</span></div>
       <div class="navbtns">
         <button class="btn icon quiet" type="button" aria-label=${t("Earlier")} onClick=${() => step(-1)}><${Icon} name="left"/></button>
         <button class="btn" type="button" onClick=${() => setAnchor(startOfDay(new Date()))}>${t("Today")}</button>
         <button class="btn icon quiet" type="button" aria-label=${t("Later")} onClick=${() => step(1)}><${Icon} name="right"/></button>
       </div>
-      <div class="layers" role="group" aria-label=${t("Target calendars shown")}>
-        ${[...layers.values()].map((l) => html`<button class="layer" type="button" aria-pressed=${hidden.has(l.key) ? "false" : "true"}
-            data-layer=${l.key} onClick=${() => toggle(l.key)}><i aria-hidden="true"></i><${CalendarName} service=${l.service} account=${l.account} name=${l.name}/></button>`)}
-      </div>
       <div class="seg views" role="group" aria-label=${t("View")}>
         ${VIEWS.filter((v) => !(phone && WIDE_ONLY.has(v))).map((v) => html`<button type="button" data-v=${v}
             aria-pressed=${v === shownView ? "true" : "false"} onClick=${() => setView(v)}>${viewNames[v]}</button>`)}
       </div>
+      <button type="button" class=${`btn icon layer-toggle${filtered ? " filtered" : ""}`} aria-label=${filterLabel} title=${filterLabel}
+          aria-controls="calendar-layers" aria-expanded=${String(layersOpen)} onClick=${() => setLayersOpen(!layersOpen)}>
+        <${Icon} name="layers"/>
+      </button>
+      ${canCreate ? html`<a class="btn new-ev" href=${newHref} data-role="new-event" aria-label=${t("New event")} title=${t("New event")}><${Icon} name="plus"/><span>${t("New event")}</span></a>` : null}
     </div>
-    <div class="legend" data-role="legend">
-      ${legend.map((s) => html`<span><i class=${`dot ${s.colour}`} aria-hidden="true"></i><${CalendarName} service=${s.service} account=${s.account} name=${s.name}/></span>`)}
-      <span class="push"><i class="key pending" aria-hidden="true"></i>${t("Waiting to be delivered")}</span>
-      <span><i class="key held" aria-hidden="true"></i>${t("Held back")}</span>
+    <div id="calendar-layers" hidden=${!layersOpen}>
+      <div class="layers" role="group" aria-label=${t("Target calendars shown")}>
+        ${[...layers.values()].map((l) => html`<button class="layer" type="button" aria-pressed=${hidden.has(l.key) ? "false" : "true"}
+            data-layer=${l.key} onClick=${() => toggle(l.key)}><i aria-hidden="true"></i><${CalendarName} service=${l.service} account=${l.account} name=${l.name}/></button>`)}
+      </div>
+      <div class="legend" data-role="legend">
+        ${legend.map((s) => html`<span><i class=${`dot ${s.colour}`} aria-hidden="true"></i><${CalendarName} service=${s.service} account=${s.account} name=${s.name}/></span>`)}
+        <span class="push"><i class="key pending" aria-hidden="true"></i>${t("Waiting to be delivered")}</span>
+        <span><i class="key held" aria-hidden="true"></i>${t("Held back")}</span>
+      </div>
     </div>
     ${data && data.truncated ? html`<p class="note warn cal-note" role="status">${t("Too many events in this period: only part of them is shown.")}</p>` : null}
     ${failed && !data ? html`<p class="note cal-note" role="status">${t("Can't read the events right now.")}</p>` : null}

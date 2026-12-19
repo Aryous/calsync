@@ -123,7 +123,7 @@ STATES: dict[str, tuple[str, Callable[[Page], None] | None]] = {
     "event-edit": (f"/#/event-edit/{RUN}", _scope),
     "event-delete": (f"/#/event/{RUN}", _delete_event),
     "event-new": ("/#/event-new?start=2026-10-27T15:00", None),
-    "move-scope": ("/", _move_scope),
+    "move-scope": ("/#/calendar", _move_scope),
 }
 
 
@@ -148,7 +148,8 @@ def test_screenshot(open_page: OpenPage, browser_name: str, size: str, theme: st
     out.mkdir(parents=True, exist_ok=True)
     path, act = STATES[state]
     page = open_page(viewport=SIZES[size], color_scheme=theme, reduced_motion="reduce", path=path)
-    page.locator(".hub-cap small").wait_for(state="attached")
+    if state != "move-scope":
+        page.locator(".hub-cap small").wait_for(state="attached")
     if act is not None:
         act(page)
     settle(page)

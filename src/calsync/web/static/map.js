@@ -9,7 +9,7 @@
 //   line on it has that state.
 // - Hovering or focusing a wire or a calendar lights its lines and dims the rest; the inspector's
 //   route (a line, a calendar, an account) keeps its lines lit while it is open.
-// - Motion: a slow comet along an idle healthy wire every few seconds, a sync wave (a comet on
+// - Motion: a slow runner along each healthy wire, a sync wave (a comet on
 //   every running line) while a cycle runs; none under reduced motion or while calsync is out of
 //   reach. Comets are Web Animations with the id "comet" (the hub's beat: "beat").
 // No style strings (CSP): geometry goes through SVG attributes, the tooltip's place through a
@@ -17,12 +17,20 @@
 
 import { html, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "/static/vendor/htm-preact-standalone.mjs";
 import { t } from "/static/i18n.js";
-import { accountKey, accountLabel, calendarLabel, calendarTitle, serviceOf } from "/static/format.js";
+import { accountKey, accountLabel, calendarLabel, calendarTitle, serviceName, serviceOf, serviceShort } from "/static/format.js";
 import { Icon, Service } from "/static/icons.js";
 
 /** The source calendars' colours (classes ``dot <name>``, tokens ``--dot-<name>``): eight quiet
  * hues, each at least 3:1 against the pill in both themes. */
 export const PALETTE = ["sage", "teal", "clay", "blue", "violet", "rose", "olive", "steel"];
+
+/** A generic symbol for familiar calendar categories. Keep the actual name alongside it. */
+export function calendarIcon(name) {
+  if (/工作|办公|商务|会议|\b(work|office|business|meetings?)\b/i.test(name)) return "briefcase";
+  if (/生活|家庭|家人|个人|\b(home|personal|life|family)\b/i.test(name)) return "house";
+  if (/学习|课程|上课|学校|\b(study|school|classes|courses?|education)\b/i.test(name)) return "book";
+  return "calendar";
+}
 
 // ----- the model: what the status says, arranged as the map draws it ----------------------------
 
@@ -133,6 +141,16 @@ export function mapModel(status) {
   for (const pill of pills.values()) {
     if (pill.side === "src" && pill.rules.length) pill.colour = colourOf(pill.key);
   }
+  // A shared target can have more than one source hue, and must not show a green check
+  // when just one of its lines works. Preserve each distinct state for the accessible name.
+  const byName = new Map(lines.map((line) => [line.name, line]));
+  for (const pill of pills.values()) {
+    if (pill.side !== "tgt") continue;
+    const incoming = pill.rules.map((name) => byName.get(name)).filter(Boolean);
+    pill.healths = [...new Set(incoming.map((line) => line.health))];
+    const colours = new Set(incoming.map((line) => line.from.colour));
+    pill.colour = colours.size === 1 ? incoming[0].from.colour : "mixed";
+  }
   return { sources: groups.src, targets: groups.tgt, rules: lines, pills };
 }
 
@@ -180,9 +198,9 @@ function sharedState(lines) {
 
 // ----- geometry --------------------------------------------------------------------------------
 
-function curve(p, q, k = 0.5) {
-  const dx = Math.max(24, (q.x - p.x) * k);
-  return `C ${p.x + dx} ${p.y} ${q.x - dx} ${q.y} ${q.x} ${q.y}`;
+function curve(p, q, k = 0.5, bend = 0) {
+  const dx = (q.x - p.x) * k;
+  return `C ${p.x + dx} ${p.y + bend} ${q.x - dx} ${q.y + bend} ${q.x} ${q.y}`;
 }
 const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -278,14 +296,15 @@ function reducedMotion() {
 
 /** A comet: a short accent stroke travelling along ``d`` (a Web Animation of its dash offset).
  * ``kind``: "wave" (a sync wave's) or "born" (a new line's first). */
-function comet(layer, d, duration, delay = 0, kind = "") {
+function comet(layer, d, duration, delay, kind, colour) {
   if (!layer || reducedMotion() || typeof Element.prototype.animate !== "function") return;
   const path = document.createElementNS(layer.namespaceURI, "path"); // the SVG namespace
   path.setAttribute("d", d);
   path.setAttribute("class", kind ? `comet ${kind}` : "comet");
+  path.setAttribute("data-colour", colour);
   layer.appendChild(path);
   const length = path.getTotalLength();
-  const seg = 34;
+  const seg = kind === "wave" ? 22 : 9;
   path.setAttribute("stroke-dasharray", `${seg} ${length + seg}`);
   path.setAttribute("stroke-dashoffset", String(seg));
   path.setAttribute("opacity", "0");
@@ -313,11 +332,10 @@ function beat(hub) {
   animation.id = "beat";
 }
 
-const IDLE_EVERY = 4200;
 const WAVE_EVERY = 2600;
-const flows = (line) => line.state === "ok";
+const flows = (line) => line.health === "ok" || line.health === "never_run";
 
-/** The comets: an idle one every few seconds, a wave while ``waving`` (and once when the map is
+/** A wave while ``waving`` (and once when the map is
  * first drawn). Nothing moves while ``still`` (calsync out of reach) or under reduced motion. */
 function useMotion(layerRef, hubRef, geo, model, waving, still) {
   const now = useRef({ geo, model, still });
@@ -329,7 +347,7 @@ function useMotion(layerRef, hubRef, geo, model, waving, still) {
     if (!g || !m || s || document.hidden || !layer || reducedMotion()) return;
     m.rules.filter(flows).forEach((line, i) => {
       const d = routeOf(g, line);
-      if (d) comet(layer, d, 2200, i * 160, "wave");
+      if (d) comet(layer, d, 1800, (i % 4) * 110, "wave", line.from.colour);
     });
     beat(hubRef.current);
     layer.dataset.waves = String(Number(layer.dataset.waves || 0) + 1); // for the tests
@@ -339,18 +357,7 @@ function useMotion(layerRef, hubRef, geo, model, waving, still) {
   useEffect(() => {
     if (!drawn) return undefined;
     const first = window.setTimeout(wave, 500);
-    const idle = window.setInterval(() => {
-      const { geo: g, model: m, still: s } = now.current;
-      if (!g || !m || s || document.hidden) return;
-      const ok = m.rules.filter(flows);
-      if (!ok.length) return;
-      const d = routeOf(g, ok[Math.floor(Math.random() * ok.length)]);
-      if (d) comet(layerRef.current, d, 3200);
-    }, IDLE_EVERY);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(idle);
-    };
+    return () => window.clearTimeout(first);
   }, [drawn]);
 
   useEffect(() => {
@@ -372,7 +379,7 @@ function useBorn(layerRef, geo, model, born) {
     done.current = born.nonce;
     const layer = layerRef.current;
     if (!layer || reducedMotion()) return;
-    comet(layer, d, 2400, 350, "born");
+    comet(layer, d, 2400, 350, "born", line.from.colour);
     layer.dataset.born = born.rule; // for the tests
   }, [born, geo, model]);
 }
@@ -401,54 +408,78 @@ function linesOfPill(model, key) {
 
 // ----- the parts -----------------------------------------------------------------------------------
 
-function Pill({ pill, focus, selected }) {
-  const idle = pill.side === "src" && pill.rules.length === 0;
+function Pill({ pill, focus, selected, stale }) {
+  const src = pill.side === "src";
+  const idle = src && pill.rules.length === 0;
   const label = calendarLabel({ service: pill.service, account: pill.account, name: pill.name }, { plain: true });
+  const title = calendarTitle(pill.account, pill.name);
   let meta;
   let metaText;
-  if (pill.side === "src") {
+  let glyph;
+  if (src) {
     meta = idle ? t("not synced") : pill.series == null ? "" : String(pill.series);
     metaText = idle ? t("not synced") : pill.series == null ? "" : t("{n} series", { n: pill.series });
   } else {
     const sources = new Set(pill.rules).size;
     meta = sources === 1 ? t("1 source") : t("{n} sources", { n: sources });
     metaText = meta;
+    if (!stale) {
+      const states = pill.healths;
+      metaText = [meta, ...states.map(healthWord)].join(" · ");
+      if (states.some((h) => ["auth", "failing", "blocked"].includes(h))) glyph = "warning";
+      else glyph = states.length === 1 && states[0] === "ok" ? "checked" : "minus";
+    }
   }
   if (pill.missing) {
     meta = t("not listed");
     metaText = t("not in the account's calendar list");
+    glyph = "warning";
   }
   const lit = focus ? pill.rules.some((r) => focus.includes(r)) : null;
-  const cls = ["cal", idle ? "idle" : "", pill.missing ? "missing" : "", lit === false ? "dim" : "", selected ? "sel" : ""].filter(Boolean).join(" ");
-  return html`<a class=${cls} href=${calendarHref(pill)} data-cal=${pill.key} title=${label}
+  const cls = ["cal", idle ? "idle" : "", pill.missing ? "missing" : "", lit === false ? "dim" : lit ? "hot" : "", selected ? "sel" : ""].filter(Boolean).join(" ");
+  const short = !src && pill.rules.length === 1 && !pill.missing && glyph;
+  return html`<a class=${cls} href=${calendarHref(pill)} data-cal=${pill.key} data-colour=${pill.colour} title=${label}
       aria-label=${metaText ? `${label} · ${metaText}` : label}>
-    <i class=${`dot ${pill.colour}`} aria-hidden="true"></i><span class="nm">${calendarTitle(pill.account, pill.name)}</span>${meta ? html`<em class="num" aria-hidden="true">${meta}</em>` : null}
+    <i class=${`dot ${pill.colour}`} aria-hidden="true">${src ? html`<${Icon} name=${calendarIcon(title)}/>` : null}</i>
+    <span class="nm">${title}</span>
+    ${meta ? html`<em class=${short ? "num vh" : "num"} aria-hidden="true">${meta}</em>` : null}
+    ${glyph ? html`<span class=${`line-state ${glyph}`} aria-hidden="true"><${Icon} name=${glyph}/></span>` : null}
   </a>`;
 }
 
-function AccountGroup({ group, focus, route }) {
-  let sub;
-  if (group.missing) sub = html`<small class="bad">${t("not in the account list")}</small>`;
-  else if (group.auth === "failed") sub = html`<small class="bad">${t("authorisation expired")}</small>`;
-  else {
-    const n = group.pills.filter((p) => p.rules.length).length;
-    let text;
-    if (group.side === "src") text = n === 1 ? t("1 calendar syncing") : t("{n} calendars syncing", { n });
-    else text = n === 1 ? t("1 calendar receiving") : t("{n} calendars receiving", { n });
-    const key = accountKey(group.name);
-    sub = html`<small>${key ? `${key} · ${text}` : text}</small>`;
-  }
+function AccountGroup({ group, focus, route, stale, single }) {
+  const issue = group.missing ? t("not in the account list") : group.auth === "failed" ? t("authorisation expired") : "";
+  const n = group.pills.filter((p) => p.rules.length).length;
+  let text;
+  if (group.side === "src") text = n === 1 ? t("1 calendar syncing") : t("{n} calendars syncing", { n });
+  else text = n === 1 ? t("1 calendar receiving") : t("{n} calendars receiving", { n });
+  const key = accountKey(group.name);
+  const detail = issue || (key ? `${key} · ${text}` : text);
+  const who = accountLabel(group.name);
+  const title = group.service === "google" ? serviceName(group.service) : serviceShort(group.service);
   const selected = (p) => route && route.name === "calendar" && route.account === p.account && route.calendar === p.id;
   return html`<div class="acct" data-acct=${group.name}>
-    <a class="acct-h" href=${`#/account/${encodeURIComponent(group.name)}`}>
+    <a class=${`acct-h${single && !issue ? " single" : ""}${issue ? " trouble" : ""}`}
+       href=${`#/account/${encodeURIComponent(group.name)}`} title=${`${who} · ${detail}`}
+       aria-label=${`${title} · ${who} · ${detail}`}>
       <${Service} service=${group.service}/>
-      <span><b class="an">${accountLabel(group.name)}</b>${sub}</span>
+      <span>${single && !issue ? html`<b class="provider" aria-hidden="true"><span>${title}</span><span>${serviceShort(group.service)}</span></b>` : null}
+      <b class="an">${who}</b><small class=${issue ? "bad" : single ? "vh" : ""}>${detail}</small></span>
     </a>
-    ${group.pills.map((pill) => html`<${Pill} key=${pill.key} pill=${pill} focus=${focus} selected=${selected(pill)}/>`)}
+    ${group.pills.map((pill) => html`<${Pill} key=${pill.key} pill=${pill} focus=${focus} stale=${stale} selected=${selected(pill)}/>`)}
   </div>`;
 }
 
-function Wires({ geo, model, focus, layerRef, onHit }) {
+// Each bundle shares the exact hit path and port of its real segment. Extra strands
+// provide depth only on wide, healthy connections and never own input or carry state.
+function strands(a, b, sign) {
+  if (b.x - a.x < 74) return "";
+  return [-3, -2, -1, 1, 2, 3]
+    .map((v) => `M ${a.x} ${a.y} ${curve(a, b, .54, v * sign * 4.7)}`)
+    .join(" ");
+}
+
+function Wires({ geo, model, focus, layerRef, onHit, stale }) {
   if (!geo) return html`<svg class="wires" aria-hidden="true"><g class="comets" ref=${layerRef}></g></svg>`;
   const { H, rad, ports, anchors } = geo;
   const on = focus ? new Set(focus) : null;
@@ -460,7 +491,13 @@ function Wires({ geo, model, focus, layerRef, onHit }) {
       const lines = model.rules.filter((l) => (side === "src" ? l.from : l.to).key === pill.key);
       const A = anchors[pill.key], P = ports[pill.key];
       const d = side === "src" ? `M ${A.x} ${A.y} ${curve(A, P)}` : `M ${P.x} ${P.y} ${curve(P, A)}`;
-      segments.push({ seg: `${side === "src" ? "s" : "t"}:${pill.key}`, d, state: sharedState(lines), names: lines.map((l) => l.name), A, P });
+      const active = on && lines.filter((line) => on.has(line.name));
+      const colour = active?.length === 1 ? active[0].from.colour : pill.colour;
+      const bundle = !stale && lines.every((line) => line.health === "ok")
+        ? side === "src" ? strands(A, P, 1) : strands(P, A, -1)
+        : "";
+      segments.push({ seg: `${side === "src" ? "s" : "t"}:${pill.key}`, d, state: sharedState(lines),
+        names: lines.map((l) => l.name), colour, bundle, A, P });
     }
   }
   const lines = model.rules
@@ -471,12 +508,19 @@ function Wires({ geo, model, focus, layerRef, onHit }) {
   };
   return html`<svg class="wires" role="group" aria-label=${t("Lines")}>
     <defs><clipPath id="hubclip"><rect x=${H.l} y=${H.t} width=${r1(H.r - H.l)} height=${r1(H.b - H.t)} rx=${rad}/></clipPath></defs>
-    ${segments.map((s) => html`<path key=${s.seg} class=${`w ${s.state}${mark(s.names)}`} data-seg=${s.seg} d=${s.d}/>`)}
+    ${segments.map((s) => s.bundle ? html`<path key=${`b${s.seg}`} class=${`strands${mark(s.names)}`}
+        aria-hidden="true" data-colour=${s.colour} d=${s.bundle}/>` : null)}
+    ${segments.map((s) => html`<path key=${s.seg} class=${`w ${s.state}${mark(s.names)}`}
+        data-seg=${s.seg} data-colour=${s.colour} d=${s.d}/>`)}
     <g clip-path="url(#hubclip)">
       ${lines.map(({ line, P, Q }) => html`<path key=${line.name} class=${`t ${line.state}${mark([line.name])}`}
           data-seg=${`r:${line.name}`} data-rule=${line.name} d=${`M ${P.x} ${P.y} ${curve(P, Q, 0.55)}`}/>`)}
     </g>
-    ${segments.map((s) => html`<circle key=${`e${s.seg}`} class="end" cx=${s.A.x} cy=${s.A.y} r="3"/>`)}
+    ${!stale ? lines.map(({ line }, i) => line.health === "ok" ? html`<path key=${`flow:${line.name}`}
+        class=${`runner${mark([line.name])}`} aria-hidden="true" data-rule=${line.name} data-colour=${line.from.colour}
+        pathLength="100" d=${routeOf(geo, line)} style=${{ animationDelay: `-${(2.5 + i * 2.4) % 6}s` }}/>` : null) : null}
+    ${segments.map((s) => html`<circle key=${`e${s.seg}`} class=${`end ${s.state}${mark(s.names)}`} data-colour=${s.colour}
+        cx=${s.A.x} cy=${s.A.y} r="3.5"/>`)}
     ${segments.map((s) => html`<circle key=${`p${s.seg}`} class="port" data-port=${s.seg} cx=${s.P.x} cy=${s.P.y} r="3.2"/>`)}
     <g class="comets" ref=${layerRef}></g>
     ${lines.map(({ line, d }) => {
@@ -555,22 +599,27 @@ export function SyncMap({ status, route, waving, stale, born }) {
   };
 
   const n = status ? status.rules.length : null;
+  const bank = (side, groups, href, label) => html`<div class=${`col ${side}`}>
+    ${groups.map((group) => html`<${AccountGroup} key=${group.name} group=${group} single=${groups.length === 1}
+        stale=${stale} focus=${focus} route=${route}/>`)}
+    <a class=${groups.length ? "add-acct more" : "add-acct"} href=${href} title=${label} aria-label=${label}>
+      <${Icon} name="plus"/>${groups.length ? null : label}
+    </a>
+  </div>`;
+
   return html`<section class=${stale ? "canvas stale" : "canvas"} ref=${canvasRef} aria-label=${t("Sync map")}
       onpointermove=${onPointerMove} onpointerleave=${onLeave} onfocusin=${onFocusIn} onfocusout=${onLeave}>
-    <${Wires} geo=${geo} model=${model} focus=${focus} layerRef=${layerRef} onHit=${onHit}/>
-    <div class="col src">
-      ${model ? model.sources.map((g) => html`<${AccountGroup} key=${g.name} group=${g} focus=${focus} route=${route}/>`) : null}
-      <a class="add-acct" href="#/connect/google"><${Icon} name="plus"/>${t("Connect a Google account")}</a>
-    </div>
-    <a class="hubwrap" href="#/settings" aria-label=${t("calsync hub: open the settings")}>
-      <span class="hub" ref=${hubRef}></span>
-      <span class="hub-cap"><b>calsync</b>${n === null ? null : html`<small class="num">${n === 1 ? t("1 line") : t("{n} lines", { n })}</small>`}</span>
+    <span class="dial" aria-hidden="true"></span>
+    <${Wires} geo=${geo} model=${model} focus=${focus} layerRef=${layerRef} onHit=${onHit} stale=${stale}/>
+    ${bank("src", model?.sources || [], "#/connect/google", t("Connect a Google account"))}
+    <a class="hubwrap" href="#/settings" aria-label=${t("calsync hub: open the settings")} title=${t("Settings")}>
+      <span class="hub" ref=${hubRef}>
+        <span class="hub-cap"><img src="/static/favicon.svg" alt="" width="104" height="104"/>
+          ${n === null ? null : html`<small class="vh">${n === 1 ? t("1 line") : t("{n} lines", { n })}</small>`}
+        </span>
+      </span>
     </a>
-    <div class="col tgt">
-      ${model ? model.targets.map((g) => html`<${AccountGroup} key=${g.name} group=${g} focus=${focus} route=${route}/>`) : null}
-      <a class="add-acct" href="#/connect/icloud"><${Icon} name="plus"/>${t("Connect an iCloud account")}</a>
-    </div>
-    <a class="btn new-line" href="#/new"><${Icon} name="plus"/>${t("New line")}</a>
+    ${bank("tgt", model?.targets || [], "#/connect/icloud", t("Connect an iCloud account"))}
     <${Tip} setter=${tipRef}/>
   </section>`;
 }

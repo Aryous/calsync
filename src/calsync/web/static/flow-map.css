@@ -1,0 +1,214 @@
+/* The Flow map uses the very same per-source colour as the agenda and full calendar. */
+.canvas [data-colour="sage"] { --tone: var(--dot-sage); }
+.canvas [data-colour="teal"] { --tone: var(--dot-teal); }
+.canvas [data-colour="clay"] { --tone: var(--dot-clay); }
+.canvas [data-colour="blue"] { --tone: var(--dot-blue); }
+.canvas [data-colour="violet"] { --tone: var(--dot-violet); }
+.canvas [data-colour="rose"] { --tone: var(--dot-rose); }
+.canvas [data-colour="olive"] { --tone: var(--dot-olive); }
+.canvas [data-colour="steel"] { --tone: var(--dot-steel); }
+.canvas [data-colour="mixed"], .canvas [data-colour="none"] { --tone: var(--ink-3); }
+
+.canvas {
+  --heading: 64px;
+  --dial: 244px;
+  --tile: 104px;
+  --pad-top: 57px;
+  --pad-bottom: 27px;
+  --origin: calc(50% + (var(--pad-top) - var(--pad-bottom) + var(--heading)) / 2);
+  isolation: isolate;
+  grid-template-columns: 23% 1fr 23%;
+  padding: var(--pad-top) 0 var(--pad-bottom);
+  min-height: 352px;
+}
+.canvas::before, .canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4% -44px;
+  pointer-events: none;
+  z-index: -2;
+  background: radial-gradient(ellipse 40% 65% at 50% 52%, var(--aura), transparent);
+}
+.canvas::after {
+  background-image: radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) .8px, transparent 1px);
+  background-size: 19px 19px;
+  mask-image: radial-gradient(ellipse 48% 52% at center, #0003, #0007 45%, transparent);
+}
+.canvas + .result { position: relative; }
+.canvas .col { gap: 24px; z-index: 0; }
+.canvas .provider span:last-child { display: none; }
+.canvas .acct { gap: 12px; }
+.canvas .acct-h { height: 45px; padding: 0 5px; gap: 12px; margin: 0 0 7px; }
+.canvas .acct:first-child .acct-h { margin-right: 40px; }
+.canvas .acct-h b { font-size: 17px; letter-spacing: -.025em; line-height: 1.5; }
+.canvas .acct-h small, .canvas .acct-h.single .an {
+  font-size: 13px; line-height: 1.5; font-weight: 400;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.canvas .acct-h.single .an { color: var(--muted); letter-spacing: -.01em; }
+.canvas .src .svc { width: 23px; height: 23px; }
+.canvas .add-acct { min-height: 44px; }
+.canvas .add-acct.more {
+  position: absolute; right: 0; top: 0; width: 36px;
+  justify-content: center; border-radius: 11px; color: var(--muted);
+}
+.canvas .add-acct.more:hover { background: var(--wash); color: var(--accent); }
+
+.canvas .cal {
+  height: 60px; border-radius: 16px; padding: 0 18px 0 14px; gap: 12px;
+  border-color: color-mix(in srgb, var(--line) 80%, var(--surface));
+  font-size: 15px; font-weight: 550;
+  box-shadow: 0 4px 10px -5px var(--shade), 0 1px 2px var(--shade);
+  transition: opacity .18s, border-color .18s, box-shadow .18s;
+}
+.canvas .cal em { font-size: 14px; font-weight: 400; color: var(--muted); }
+.canvas .cal.idle { box-shadow: none; border-color: var(--line-2); }
+.canvas .cal.missing { border-color: var(--wait); }
+.canvas .cal.missing em { color: var(--wait); }
+.canvas .cal.dim { opacity: .55; }
+.canvas .cal:is(.sel, .hot, :hover, :focus-visible) {
+  border-color: var(--tone);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--tone) 13%, transparent);
+}
+.canvas .src .dot {
+  display: grid; place-items: center;
+  width: 33px; height: 33px; border-radius: 10px; border: 0;
+  color: color-mix(in srgb, var(--tone) 94%, var(--ink));
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface));
+}
+.canvas :is(.dot, .line-state) svg { width: 17px; height: 17px; }
+.canvas .tgt .dot { width: 5px; height: 20px; border-radius: 8px; margin: 0 3px 0 6px; background: var(--tone); }
+.canvas .line-state { color: var(--ok); display: flex; }
+.canvas .line-state.warning { color: var(--wait); }
+.canvas .line-state.minus { color: var(--muted); }
+
+/* The dial and the mark share the centre of the calendar rows, below the account header. */
+.canvas .dial {
+  width: var(--dial); height: var(--dial); position: absolute;
+  left: 50%; top: var(--origin); transform: translate(-50%, -50%);
+  pointer-events: none; border-radius: 50%; z-index: -1;
+}
+.canvas .dial::before, .canvas .dial::after {
+  content: ""; position: absolute; border-radius: inherit; inset: 0;
+}
+.canvas .dial::before {
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 47%, transparent) 0deg .68deg, transparent .75deg 6deg);
+  mask: radial-gradient(circle, transparent 0 67%, #000 67.4% 70%, transparent 70.5%);
+  opacity: .82;
+}
+.canvas .dial::after {
+  inset: 9%;
+  border: 1px solid color-mix(in srgb, var(--accent) 13%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 9%, transparent);
+  outline-offset: calc(var(--dial) * -.08);
+}
+.canvas .hubwrap {
+  margin-top: var(--heading); justify-self: center;
+  width: var(--tile); height: var(--tile); border-radius: 28%; z-index: 2;
+}
+.canvas .hub, .canvas .hub-cap, .canvas .hub img {
+  width: 100%; height: 100%; display: block; border-radius: inherit;
+}
+.canvas .hub {
+  background: none; box-shadow: none; transition: transform .3s;
+  filter: drop-shadow(0 15px 14px #2853ce29) drop-shadow(0 3px 3px #193e9d24);
+}
+.canvas .hubwrap:hover .hub { transform: scale(1.055); }
+.canvas .hub-cap { box-shadow: inset 0 2px 1px #ffffff32, inset 0 -2px 2px #1b235b22; }
+
+/* The logo stays above the wires. Only the outer segments highlight. */
+.canvas .wires .w.ok { stroke: var(--tone); stroke-width: 1.35; opacity: .65; }
+.canvas .wires .w.ok.hot { stroke-width: 2; opacity: 1; }
+.canvas .wires .w.dim { opacity: .13; }
+.canvas .wires .strands {
+  fill: none; stroke: var(--tone); stroke-width: .65; opacity: .14;
+  transition: opacity .18s; pointer-events: none;
+}
+.canvas .wires .strands.dim { opacity: .02; }
+.canvas .wires .end { stroke: var(--tone); stroke-width: 2; }
+.canvas .wires .end.bad { stroke: var(--bad); }
+.canvas .wires .end.held { stroke: var(--wait); }
+.canvas .wires .end:is(.paused, .retiring) { stroke: var(--ink-3); }
+.canvas .wires .end.dim { opacity: .4; }
+.canvas .wires .port { opacity: 0; }
+.canvas .wires .comet { stroke: var(--tone); stroke-width: 3.2; }
+.canvas .wires .runner {
+  stroke: var(--tone); fill: none; stroke-width: 3.2; stroke-linecap: round;
+  stroke-dasharray: 1.3 98.7; animation: flow-along 6s linear infinite;
+}
+@keyframes flow-along { from { stroke-dashoffset: 1.3; } to { stroke-dashoffset: -98.7; } }
+.canvas .wires .runner.hot { animation-duration: 2.4s; }
+.canvas .wires .runner.dim, .canvas.stale .wires .comet,
+.canvas .wires:has(.wave) .runner { visibility: hidden; }
+.canvas.stale .wires .w { opacity: .4; }
+@media (prefers-reduced-motion: reduce) {
+  .canvas .wires :is(.runner, .comet) { animation: none; display: none; }
+  .canvas .hubwrap:hover .hub { transform: none; }
+}
+
+@media (max-width: 1060px) {
+  .canvas { grid-template-columns: 25% 1fr 25%; }
+  .canvas .cal { padding-inline: 12px; gap: 10px; }
+  .canvas .tgt .cal em { display: none; }
+}
+@media (max-width: 860px) {
+  .canvas { grid-template-columns: 26% 1fr 26%; --tile: 88px; --dial: 206px; }
+  .canvas .cal { height: 54px; font-size: 14px; }
+  .canvas .acct-h { gap: 7px; }
+  .canvas .acct-h b { font-size: 15px; }
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1024px) {
+  .canvas {
+    --pad-top: 11px; --pad-bottom: 18px; --heading: 53px;
+    --tile: clamp(54px, 16vw, 64px); --dial: min(33vw, 156px);
+    min-height: 238px; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+    column-gap: clamp(18px, calc(19% - 32px), 74px);
+  }
+  .canvas::before, .canvas::after { inset: 0 -2% -40px; }
+  .canvas .col { gap: 16px; }
+  .canvas .acct { gap: 9px; }
+  .canvas .acct-h { height: 44px; gap: 6px; padding: 0; margin: 0; }
+  /* Place secondary add controls in the open space either side of the dial. */
+  .canvas .col { --reserve: clamp(6px, calc(72px - 17vw), 22px); }
+  .canvas .src .acct:first-child .acct-h { margin-right: var(--reserve); }
+  .canvas .tgt .acct:first-child .acct-h { margin-inline: var(--reserve) 0; }
+  .canvas .tgt .acct-h.single { justify-content: flex-end; padding-right: 4px; }
+  .canvas .src .add-acct.more { right: calc(var(--reserve) - 44px); }
+  .canvas .tgt .add-acct.more { left: calc(var(--reserve) - 44px); }
+  .canvas .acct-h .svc { width: 20px; height: 20px; }
+  .canvas .acct-h b { font-size: 12.5px; }
+  .canvas .acct-h .provider { font-size: 13px; }
+  :lang(en) .canvas .provider span:first-child { display: none; }
+  :lang(en) .canvas .provider span:last-child { display: inline; }
+  .canvas .acct-h.single .an { display: none; }
+  .canvas .acct-h small.bad { display: block; font-size: 11px; }
+  .canvas .acct-h.trouble b { font-size: 12px; }
+  .canvas .add-acct { font-size: 12px; gap: 4px; }
+  .canvas .add-acct.more { width: 44px; }
+  .canvas .cal { height: 46px; font-size: 14px; gap: 6px; border-radius: 12px; padding: 0 10px; }
+  .canvas .src .dot { width: 26px; height: 26px; border-radius: 8px; }
+  .canvas .dot svg { width: 15px; height: 15px; }
+  .canvas .tgt .dot { height: 14px; width: 3px; margin: 0; }
+  .canvas .tgt .cal { font-size: 13px; padding: 0 8px; gap: 5px; }
+  .canvas .line-state svg { width: 13px; height: 13px; }
+  .canvas .wires .strands { display: none; }
+  .canvas .wires .end { r: 3px; stroke-width: 1.5; }
+  .canvas .wires .hit { stroke-width: 12; }
+  .canvas .wires .hit.in { stroke-width: 7; }
+  .canvas .wires .hit:focus-visible { stroke-width: 4; }
+}
+@media (max-width: 420px) {
+  .canvas .tgt .cal { font-size: 12.5px; padding-inline: 7px; }
+}
+@media (max-width: 383px) {
+  .canvas .acct-h .svc { width: 18px; height: 18px; }
+  .canvas .acct-h { gap: 4px; }
+}
+@media (max-width: 366px) {
+  .canvas .provider span:first-child { display: none; }
+  .canvas .provider span:last-child { display: inline; }
+  .canvas .tgt .dot { display: none; }
+  .canvas .acct-h .svc { width: 16px; height: 16px; }
+  .canvas .tgt .cal { padding-inline: 6px; }
+  .canvas .src .cal { padding-inline: 7px; }
+}

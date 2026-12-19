@@ -11,7 +11,7 @@
   d.setAttribute("data-theme", dark ? "dark" : "light");
   if (p !== "light" && p !== "dark" && window.matchMedia) {  // following the system: keep following it
     var mq = matchMedia("(prefers-color-scheme: dark)");
-    var follow = function (e) { d.setAttribute("data-theme", e.matches ? "dark" : "light"); };
+    var follow = function (e) { if (d.dataset.appearance !== "manual") d.setAttribute("data-theme", e.matches ? "dark" : "light"); };
     if (mq.addEventListener) mq.addEventListener("change", follow);
   }
   var ql = q.get("lang");

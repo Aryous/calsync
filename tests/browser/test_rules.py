@@ -629,7 +629,7 @@ def test_a_new_line_from_the_map_previews_creates_and_syncs(
     open_page: OpenPage, fresh_live: LiveDaemon
 ) -> None:
     page = open_page(daemon=fresh_live)
-    page.locator(".canvas").get_by_role("link", name="新线路").click()
+    page.locator("header.top").get_by_role("link", name="新线路").click()
     insp = inspector(page)
     expect(page).to_have_url(re.compile(r"#/new$"))
     expect(insp.locator("h2")).to_have_text("新线路")

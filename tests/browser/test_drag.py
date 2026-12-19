@@ -48,7 +48,7 @@ def drag(page: Page, target: Locator, dx: float, dy: float, *, at: float = 0.3) 
 
 
 def open_week(open_page: OpenPage, daemon: LiveDaemon) -> Page:
-    page = open_page(daemon=daemon)
+    page = open_page(daemon=daemon, path="/#/calendar")
     ready(page)
     return page
 
@@ -150,7 +150,7 @@ TOUCH = """async (el, [dy, hold]) => {
 
 
 def test_touch_needs_a_hold_and_a_swipe_does_not_drag(open_page: OpenPage, fresh_live: LiveDaemon) -> None:
-    page = open_page(daemon=fresh_live, has_touch=True)
+    page = open_page(daemon=fresh_live, has_touch=True, path="/#/calendar")
     ready(page)
     dentist = block(page, "2026-10-27", "社区活动")
     dentist.scroll_into_view_if_needed()

@@ -44,7 +44,9 @@ def test_the_timeline_groups_today_and_folds_a_long_sync(open_page: OpenPage) ->
     """The seeded first sync wrote 17 changes: 8 rows, then one that counts the rest."""
     page = open_activity(open_page)
     expect(activity(page).locator(".ad h3").first).to_have_text("今天 · 10月26日")
+    expect(activity(page).locator(".ar[data-kind=sync] + .ar.continuation").first).to_be_visible(timeout=1500)
     added = rows(page).filter(has_text=re.compile("^.*新增「"))
+    expect(added.first.locator(".ic .dot").first).to_be_visible()
     expect(added.first.locator(".from")).to_contain_text("· alex@example.com")
     expect(rows(page).filter(has_text=re.compile(r"这次同步还有 \d+ 处改动"))).to_have_count(1)
     expect(rows(page).filter(has_text="Busy")).to_have_count(0)
@@ -192,6 +194,8 @@ def test_the_wording_of_updates_reverts_and_approvals(open_page: OpenPage) -> No
     expect(team).to_have_count(1)  # one row for both lines
     expect(team.locator(".from")).to_contain_text("共享日历 · shared@example.com")
     expect(team.locator(".from")).to_contain_text("我的日历 · me@example.com")
+    # A merged change can cover different sources. Keep each destination with its own source.
+    expect(team.locator(".from")).to_contain_text("工作 ·", timeout=1500)
     expect(rows(page).filter(has_text="在「我的日历」新增 2 条只显示“忙碌”的日程")).to_have_count(1)
     expect(rows(page).filter(has_text="Busy")).to_have_count(0)
     held = rows(page).filter(has_text="2 个副本的删除被拦下了")

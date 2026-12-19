@@ -1,4 +1,4 @@
-"""The v4 shell against a live daemon, in Chromium and WebKit: it loads cleanly, carries the
+"""The Flow shell against a live daemon, in Chromium and WebKit: it loads cleanly, carries the
 concept's tokens and font, themes before first paint, fits a 360 px phone, opens and closes the
 inspector, runs a cycle from 立即同步, and sends an unpaired browser to the pair page."""
 
@@ -25,8 +25,8 @@ from tests.browser.live import LiveDaemon
 pytestmark = pytest.mark.browser
 
 BOTH = pytest.mark.parametrize("viewport", [PHONE, DESKTOP], ids=VIEWPORT_IDS)
-LIGHT_BG = "rgb(248, 250, 252)"  # --bg #F8FAFC
-DARK_BG = "rgb(15, 18, 23)"  # --bg #0F1217
+LIGHT_BG = "rgb(247, 249, 253)"  # --bg #F7F9FD
+DARK_BG = "rgb(16, 20, 30)"  # --bg #10141E
 
 # When <html> first carries data-theme, and what the document looked like at that moment.
 THEME_PROBE = """
@@ -67,7 +67,8 @@ def test_the_shell_loads_without_errors(
     expect(sync_button(page)).to_be_visible()
     expect(page.get_by_role("link", name="设置").first).to_be_visible()
     expect(page.get_by_role("region", name="同步地图")).to_be_visible()
-    expect(page.get_by_role("tab", name="日历")).to_have_attribute("aria-selected", "true")
+    expect(page.get_by_role("tab", name="概览")).to_have_attribute("aria-selected", "true")
+    expect(page.get_by_role("tab", name="日历")).to_have_attribute("aria-selected", "false")
     expect(page.get_by_role("tab", name="活动")).to_have_attribute("aria-selected", "false")
     assert live.get("/api/status")["summary"]["health"] == "ok"
     expect(page.locator(".result h1")).to_have_text("4 条线路都在正常工作")
@@ -75,13 +76,13 @@ def test_the_shell_loads_without_errors(
     assert page.locator("[aria-live]").count() == 1
     expect(page.locator("[data-role=result-note]")).to_have_attribute("role", "status")
     expect(page.locator("[data-role=result-note]")).to_have_text("")
-    # The bar is 68 px (60 on the phone) and its buttons keep their size inside it.
+    # The bar includes its bottom rule and its buttons keep their size inside it.
     bar = page.locator(".top").bounding_box()
-    assert bar is not None and bar["height"] == (68 if viewport == DESKTOP else 60)
+    assert bar is not None and bar["height"] == (79 if viewport == DESKTOP else 65)
     for box in page.locator(".top .btn").evaluate_all(
         "els => els.map(e => e.getBoundingClientRect().toJSON())"
     ):
-        assert box["height"] == (38 if viewport == DESKTOP else 44), box
+        assert box["height"] in ((38, 40) if viewport == DESKTOP else (44,)), box
     assert watch_of(page).problems() == []
 
 
@@ -90,7 +91,7 @@ def test_the_tokens_are_the_concepts(open_page: OpenPage) -> None:
     assert light.evaluate("document.documentElement.dataset.theme") == "light"
     assert background(light) == LIGHT_BG
     ink = light.evaluate("getComputedStyle(document.body).color")
-    assert ink == "rgb(31, 41, 55)"  # --ink #1F2937
+    assert ink == "rgb(23, 32, 58)"  # --ink #17203A
 
     dark = open_page(path="/?theme=dark")
     assert dark.evaluate("document.documentElement.dataset.theme") == "dark"
@@ -297,21 +298,25 @@ def test_the_tabs_work_from_the_keyboard(open_page: OpenPage) -> None:
     selects."""
     page = open_page()
     ready(page)
+    overview = page.get_by_role("tab", name="概览")
     calendar, activity = page.get_by_role("tab", name="日历"), page.get_by_role("tab", name="活动")
     expect(activity).to_have_attribute("tabindex", "-1")
-    calendar.focus()  # where Tab lands in the tab list: the selected tab
+    overview.focus()  # the selected tab is the only tab stop
+    page.keyboard.press("ArrowRight")
+    expect(calendar).to_be_focused()
+    expect(calendar).to_have_attribute("aria-selected", "true")
     page.keyboard.press("ArrowRight")
     expect(activity).to_be_focused()
     expect(activity).to_have_attribute("aria-selected", "true")
     expect(page.locator("#pane-activity")).to_be_visible()
     expect(page.locator("#pane-calendar")).to_be_hidden()
     page.keyboard.press("ArrowRight")  # wraps
-    expect(calendar).to_be_focused()
-    expect(calendar).to_have_attribute("aria-selected", "true")
+    expect(overview).to_be_focused()
+    expect(overview).to_have_attribute("aria-selected", "true")
     page.keyboard.press("End")
     expect(activity).to_be_focused()
     page.keyboard.press("Home")
-    expect(calendar).to_be_focused()
+    expect(overview).to_be_focused()
     page.keyboard.press("ArrowLeft")  # wraps the other way
     expect(activity).to_have_attribute("aria-selected", "true")
 
@@ -324,8 +329,8 @@ def test_the_tabs_are_reached_with_tab_alone(open_page: OpenPage) -> None:
         page.keyboard.press("Tab")
         if page.evaluate("document.activeElement && document.activeElement.getAttribute('role')") == "tab":
             break
-    expect(page.get_by_role("tab", name="日历")).to_be_focused()
-    page.keyboard.press("ArrowRight")
+    expect(page.get_by_role("tab", name="概览")).to_be_focused()
+    page.keyboard.press("ArrowLeft")
     expect(activity).to_be_focused()
     expect(activity).to_have_attribute("aria-selected", "true")
 

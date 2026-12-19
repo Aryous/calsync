@@ -57,7 +57,7 @@ MEASURE = """() => {
 
 # Map pill labels whose boxes overlap another's (text on text).
 OVERLAPS = """() => {
-  const boxes = [...document.querySelectorAll(".canvas .cal, .canvas .acct-h, .canvas .hub-cap, .canvas .add-acct, .canvas .new-line")].map((el) => [el, el.getBoundingClientRect()])
+  const boxes = [...document.querySelectorAll(".canvas .cal, .canvas .acct-h, .canvas .hub-cap, .canvas .add-acct, header .new-line")].map((el) => [el, el.getBoundingClientRect()])
     .filter(([, r]) => r.width > 0 && r.height > 0);
   const out = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -95,7 +95,7 @@ def test_each_screen_fits(open_page: OpenPage, viewport: dict[str, int], touch: 
 
 @pytest.mark.parametrize(("viewport", "touch"), VIEWPORTS)
 def test_the_calendar_views_fit(open_page: OpenPage, viewport: dict[str, int], touch: bool) -> None:
-    page = open_page(viewport=viewport, has_touch=touch)
+    page = open_page(viewport=viewport, has_touch=touch, path="/#/calendar")
     ready(page)
     views = page.locator("#pane-calendar .seg.views button")
     for i in range(views.count()):
@@ -180,7 +180,7 @@ def test_tap_targets_on_the_phone_are_44px(open_page: OpenPage, screen: str) -> 
 
 @pytest.mark.parametrize("view", ["日", "双日", "月", "列表"])
 def test_tap_targets_in_each_phone_calendar_view(open_page: OpenPage, view: str) -> None:
-    page = open_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page = open_page(viewport={"width": 390, "height": 844}, has_touch=True, path="/#/calendar")
     ready(page)
     page.locator("#pane-calendar .seg.views").get_by_role("button", name=view, exact=True).click()
     expect(page.locator("#pane-calendar .cal-frame")).to_have_attribute("aria-busy", "false")

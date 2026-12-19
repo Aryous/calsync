@@ -8,8 +8,9 @@
 
 import { html, useEffect, useRef, useState } from "/static/vendor/htm-preact-standalone.mjs";
 import { t, getLang } from "/static/i18n.js";
-import { clockTime, duration, serviceOf, ymd } from "/static/format.js";
+import { calendarLabel, calendarTitle, clockTime, duration, serviceOf, ymd } from "/static/format.js";
 import { get, useStatus } from "/static/api.js";
+import { mapModel } from "/static/map.js";
 import { CalendarName, Icon } from "/static/icons.js";
 import { Seg } from "/static/forms/parts.js";
 import { changeText, sourceName } from "/static/forms/settings.js";
@@ -210,7 +211,7 @@ function cycleItems(runs, lines) {
       }
     }
     if (changed) {
-      items.push({ kind: "sync", at, icon: "sync", key: `s${key}`, head: t("Sync done"), sub: stats, lines: new Set(list.map((r) => r.rule)).size });
+      items.push({ kind: "sync", at, cycle: key, icon: "sync", key: `s${key}`, head: t("Sync done"), sub: stats, lines: new Set(list.map((r) => r.rule)).size });
     } else if (!failed.length && !blocked.length) {
       const day = ymd(at);
       const q = quiet.get(day) || { count: 0, at };
@@ -341,24 +342,53 @@ function matches(item, filter) {
 
 // ----- the tab ----------------------------------------------------------------------------------------
 
-function Row({ item, lines }) {
-  const line = item.line;
-  const targets = (item.targets || []).map((r) => lines.get(r)).filter(Boolean);
+// Keep the day, page and filter boundaries. Only lift a cycle's own summary
+// over adjacent change rows, never over a separate run, write or failure.
+function displayOrder(items) {
+  const rows = [];
+  for (const item of items) {
+    let at = rows.length;
+    if (item.kind === "sync" && item.cycle) {
+      while (at && rows[at - 1].kind === "change" && rows[at - 1].cycle === item.cycle) at--;
+    }
+    rows.splice(at, 0, item);
+  }
+  return rows;
+}
+
+function Routes({ routes, concise }) {
+  const endpoint = (spec) => concise
+    ? html`<span>${calendarTitle(spec.account, spec.name)}</span>`
+    : html`<${CalendarName} service=${spec.service} account=${spec.account} name=${spec.name}/>`;
+  return html`<small class=${concise ? "from concise" : "from"}>
+    ${routes.map((r) => html`<span class="activity-route" title=${`${calendarLabel(r.source)} → ${calendarLabel(r.target)}`}>
+      ${endpoint(r.source)}<span class="arrow" aria-hidden="true">→</span><span class="vh">${t("to")}</span>${endpoint(r.target)}
+    </span>`)}
+  </small>`;
+}
+
+function Row({ item, lines, previous, simple, colours }) {
+  const follow = item.kind === "change" && item.cycle && item.cycle === previous?.cycle
+    && (previous.kind === "sync" || previous.kind === "change");
+  const classes = follow ? "ar continuation" : "ar";
+  const colour = item.kind === "change" && !item.cls && colours.get(item.rule);
+  const routes = (item.targets || []).map((r) => lines.get(r)).filter(Boolean);
+  const tones = [...new Set((item.targets || []).map((key) => colours.get(key)).filter(Boolean))];
   const inner = html`
     <time class="num">${clockTime(item.at)}</time>
-    <span class=${`ic ${item.cls || ""}`} aria-hidden="true"><${Icon} name=${item.icon}/></span>
+    <span class=${`ic ${item.cls || ""}`} aria-hidden="true">
+      ${colour ? tones.map((tone) => html`<i class=${`dot ${tone}`}></i>`) : html`<${Icon} name=${item.icon}/>`}
+    </span>
     <span class="grow">
       <b>${item.head}</b>
       ${item.sub ? html`<small>${item.sub}</small>` : null}
       ${item.where ? html`<small class="from" data-role="written-to">${item.where}</small>` : null}
-      ${line ? html`<small class="from"><${CalendarName} service=${line.source.service} account=${line.source.account} name=${line.source.name}/>
-        <span class="arrow" aria-hidden="true">→</span><span class="vh">${t("to")}</span>
-        ${targets.map((l) => html`<${CalendarName} service=${l.target.service} account=${l.target.account} name=${l.target.name}/>`)}</small>` : null}
+      ${routes.length ? html`<${Routes} routes=${routes} concise=${simple && colour}/>` : null}
       ${item.kind === "sync" && !item.quiet && item.lines ? html`<small>${item.lines === 1 ? t("1 line") : t("{n} lines", { n: item.lines })}</small>` : null}
     </span>`;
   return item.link
-    ? html`<a class="ar" href=${item.link} data-kind=${item.kind}>${inner}</a>`
-    : html`<div class="ar" data-kind=${item.kind}>${inner}</div>`;
+    ? html`<a class=${classes} href=${item.link} data-kind=${item.kind}>${inner}</a>`
+    : html`<div class=${classes} data-kind=${item.kind}>${inner}</div>`;
 }
 
 /** Below the timeline: which rows are shown, previous / next, and the page size. */
@@ -403,6 +433,9 @@ export function ActivityPane() {
   }, [cycles, Math.floor(Date.parse(generated || "0") / 60000), Boolean(status)]);
 
   const lines = linesOf(status);
+  const model = status && mapModel(status);
+  const simple = model && model.sources.length === 1 && model.targets.length === 1;
+  const colours = new Map((model?.rules || []).map((r) => [r.name, r.from.colour]));
   const now = new Date();
   const items = data ? timeline({ ...data, status }).filter((i) => matches(i, filter)) : [];
   const pages = Math.max(1, Math.ceil(items.length / size));
@@ -432,12 +465,13 @@ export function ActivityPane() {
     if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   };
   return html`<div class="activity" ref=${top}>
-    <div class="af"><${Seg} label=${t("Show")} value=${filter} onPick=${pickFilter} options=${FILTERS.map((f) => [f, names[f]])}/></div>
+    <div class="af"><h1>${t("Sync activity")}</h1><${Seg} label=${t("Show")} value=${filter} onPick=${pickFilter} options=${FILTERS.map((f) => [f, names[f]])}/></div>
     ${failed && !data ? html`<p class="note">${t("Can't read the activity right now.")}</p>` : null}
     ${data && !groups.length ? html`<p class="hp pad" data-role="empty">${t("Nothing here yet.")}</p>` : null}
     ${groups.map((g) => html`<section class="ad" data-day=${g.day}>
       <h3>${dayHeading(g.at, now)}</h3>
-      ${g.items.map((item) => html`<${Row} key=${item.key} item=${item} lines=${lines}/>`)}
+      ${displayOrder(g.items).map((item, i, rows) => html`<${Row} key=${item.key} item=${item} lines=${lines}
+          previous=${rows[i - 1]} simple=${simple} colours=${colours}/>`)}
     </section>`)}
     ${paged ? html`<${Pager} page=${at} pages=${pages} size=${size} total=${items.length} onPage=${turn} onSize=${pickSize}/>` : null}
   </div>`;

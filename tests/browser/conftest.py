@@ -243,11 +243,16 @@ def paired_page(open_page: OpenPage, viewport: dict[str, int]) -> Page:
 
 
 def ready(page: Page) -> None:
-    """The app rendered, read /api/status and the calendar tab's events (nothing left in flight
-    that a test changing the page under it could catch)."""
+    """Wait for the current view to finish its initial reads."""
+    if page.url.endswith("#/activity"):
+        expect(page.locator("#pane-activity .ad").first).to_be_visible()
+        return
+    if page.url.endswith("#/calendar"):
+        expect(page.locator("#pane-calendar .cal-frame")).to_have_attribute("aria-busy", "false")
+        return
     expect(page.locator(".result h1")).not_to_have_text("正在读取同步状态…")
     expect(page.locator(".hub-cap small")).to_have_text("4 条线路")
-    expect(page.locator("#pane-calendar .cal-frame")).to_have_attribute("aria-busy", "false")
+    expect(page.locator(".agenda")).to_have_attribute("aria-busy", "false")
 
 
 def sync_button(page: Page) -> Locator:
@@ -256,10 +261,10 @@ def sync_button(page: Page) -> Locator:
 
 def settled(page: Page) -> None:
     """The inspector's slide (and the page's shift beside it) has finished. The map's comets
-    (animations with the id ``comet``) are ambient and never "finish" as a page does: ignored."""
+    and idle flow are ambient and never "finish" as a page does: ignored."""
     page.wait_for_function(
         """() => document.getAnimations()
-          .filter((a) => a.playState === "running" && a.id !== "comet").length === 0"""
+          .filter((a) => a.playState === "running" && a.id !== "comet" && a.animationName !== "flow-along").length === 0"""
     )
 
 

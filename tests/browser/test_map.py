@@ -386,7 +386,8 @@ def test_the_status_sentence_matches_the_status(paired_page: Page, live: LiveDae
     link.click()
     expect(page.get_by_role("tab", name="活动")).to_have_attribute("aria-selected", "true")
     expect(page.get_by_role("tab", name="活动")).to_be_in_viewport()
-    page.wait_for_function("() => window.scrollY > 0")  # the tabs were brought into view
+    expect(page.locator("#pane-activity h1")).to_be_in_viewport()
+    page.wait_for_function("() => window.scrollY === 0")
 
 
 def test_the_sentence_says_when_calsync_is_unreachable(paired_page: Page) -> None:
@@ -904,27 +905,39 @@ def test_colours_are_a_pure_function_of_the_calendar(open_page: OpenPage, live: 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_every_palette_dot_stands_out_from_its_pill(open_page: OpenPage, theme: str) -> None:
-    """Each of the eight dot colours has at least 3:1 against the pill (WCAG non-text contrast)."""
+    """Every source glyph contrasts at least 3:1 with its own tint and the calendar pill."""
     page = open_page(color_scheme=theme)
     ready(page)
     pairs = page.evaluate(
         """(palette) => {
           const pill = document.querySelector(".canvas .col.src .cal:not(.idle)");
           const dot = pill.querySelector(".dot");
-          const before = dot.getAttribute("class");
+          const before = pill.dataset.colour;
+          // CSS color-mix() may serialize to color(srgb …), with channels in 0..1.
+          // Paint one pixel to read either that syntax or rgb() as ordinary sRGB bytes.
+          const ctx = document.createElement("canvas").getContext("2d");
+          const rgb = (colour) => {
+            ctx.fillStyle = colour;
+            ctx.fillRect(0, 0, 1, 1);
+            return "rgb(" + ctx.getImageData(0, 0, 1, 1).data.slice(0, 3).join(", ") + ")";
+          };
           const out = palette.map((name) => {
+            pill.dataset.colour = name;
             dot.setAttribute("class", `dot ${name}`);
-            return [name, getComputedStyle(dot).backgroundColor, getComputedStyle(pill).backgroundColor];
+            const glyph = rgb(getComputedStyle(dot.querySelector("svg")).color);
+            return [name, glyph, rgb(getComputedStyle(dot).backgroundColor), rgb(getComputedStyle(pill).backgroundColor)];
           });
-          dot.setAttribute("class", before);
+          dot.setAttribute("class", `dot ${before}`);
+          pill.dataset.colour = before;
           return out;
         }""",
         PALETTE,
     )
-    for name, dot, pill in pairs:
-        hi, lo = sorted((luminance(dot), luminance(pill)), reverse=True)
-        assert (hi + 0.05) / (lo + 0.05) >= 3, (theme, name, dot, pill)
-    assert len({dot for _, dot, _ in pairs}) == len(PALETTE)  # eight distinct colours
+    for name, glyph, tint, pill in pairs:
+        for background in (tint, pill):
+            hi, lo = sorted((luminance(glyph), luminance(background)), reverse=True)
+            assert (hi + 0.05) / (lo + 0.05) >= 3, (theme, name, glyph, background)
+    assert len({glyph for _, glyph, _, _ in pairs}) == len(PALETTE)
 
 
 @pytest.mark.parametrize(

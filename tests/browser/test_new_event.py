@@ -24,7 +24,7 @@ def created(daemon: LiveDaemon, cid: str, title: str) -> dict[str, Any]:
 
 
 def test_the_toolbar_creates_an_event(open_page: OpenPage, fresh_live: LiveDaemon) -> None:
-    page = open_page(daemon=fresh_live)
+    page = open_page(daemon=fresh_live, path="/#/calendar")
     expect(calendar(page).locator(".cal-frame")).to_have_attribute("aria-busy", "false")
     calendar(page).locator('[data-role="new-event"]').click()
     expect(page).to_have_url(re.compile(r"#/event-new$"))
@@ -51,7 +51,7 @@ def test_the_toolbar_creates_an_event(open_page: OpenPage, fresh_live: LiveDaemo
 def test_a_click_on_an_empty_hour_and_the_remembered_calendar(
     open_page: OpenPage, fresh_live: LiveDaemon
 ) -> None:
-    page = open_page(daemon=fresh_live)
+    page = open_page(daemon=fresh_live, path="/#/calendar")
     cal = calendar(page)
     cal.locator(".seg.views").get_by_role("button", name="日", exact=True).click()
     expect(cal.locator(".cal-frame")).to_have_attribute("aria-busy", "false")

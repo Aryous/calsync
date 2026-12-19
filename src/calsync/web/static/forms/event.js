@@ -39,7 +39,7 @@ function whenText(item, { series = false } = {}) {
   return series ? time : `${dateText(s)} ${time}`;
 }
 
-function alarmText(minutes) {
+export function alarmText(minutes) {
   if (!minutes || !minutes.length) return t("No reminder");
   return minutes
     .map((m) => {
