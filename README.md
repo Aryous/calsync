@@ -45,7 +45,7 @@ Google Calendar ──► calsync (your machine) ──► iCloud / CalDAV ─�
 - **Alerts arrive intact.** Pop-up reminders sync alongside titles, locations, time zones, recurrence rules, and per-instance overrides — or can be replaced with per-rule alert policies.
 - **Strictly one-way, safe by default.** calsync only touches `calsync-*` resources it created, reverts accidental edits on target copies, holds back suspicious mass deletes for confirmation, and preserves the last good copy when source data is malformed.
 - **Lightweight incremental polling.** Uses Google `syncToken` and CalDAV change detection (`sync-collection` / `getctag`). An idle cycle costs one request per Google account, source calendar, and target calendar.
-- **Visual control & Google write-back.** Manage lines, inspect field-by-field diffs, and view paginated activity logs in the built-in web UI. With opt-in `--write` authorization, create, edit, drag-to-reschedule, or delete Google originals directly.
+- **Visual control & Google write-back.** Overview shows sync lines and the day’s events with delivery status for each destination. Use Calendar to compare originals with copies and Activity to trace changes. With opt-in `--write` authorization, create, edit, drag-to-reschedule, or delete Google originals directly.
 - **Flexible routing & privacy policies.** Many-to-many rules across multiple Google and CalDAV accounts (including iCloud Global, iCloud China mainland, and Radicale). Supports busy-only mirroring, attendee-to-notes formatting, and optional time windows.
 - **Built for scripts and AI agents.** Every operational command supports `--json` and `--dry-run`, with validated, backed-up, undoable config edits and idempotent batch writes ([Agent CLI Guide](docs/agent-cli.md)).
 
@@ -55,7 +55,7 @@ Google Calendar ──► calsync (your machine) ──► iCloud / CalDAV ─�
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/en/calendar.png" alt="Calendar week view with delivery states">
-      <p><b>Calendar</b> — six views (day, 2-day, week, 2-week, month, list), layered by target calendar, showing each event's delivery state.</p>
+      <p><b>Calendar</b> — choose a day, two days, a week, two weeks, a month or a list. Filter by target calendar with the layers button. Your selection stays in place when you switch tabs.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/en/event.png" alt="Event detail inspector comparing original and copy">
