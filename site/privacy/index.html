@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7faff">
+  <title>隐私政策 — calsync</title>
+  <meta name="description" content="了解 calsync 如何访问、同步和保存日历数据，以及如何撤销授权与删除数据。">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="icon" href="../assets/mark.svg">
+  <script src="../site.js" defer></script>
+</head>
+<body id="top" class="policy">
+  <header class="mast">
+    <a class="brand" href="../"><img src="../assets/mark.svg" alt="" width="36" height="36">calsync</a>
+    <div class="utilities">
+      <a href="?lang=en" class="lang" hreflang="en" aria-label="View in English"><span>EN</span></a>
+      <a class="home" href="../" data-en="← Back home">← 返回首页</a>
+    </div>
+  </header>
+  <main>
+    <article>
+      <p class="kicker" data-en="Updated December 20, 2026">2026 年 12 月 20 日更新</p>
+      <h1 data-en="Privacy policy">隐私政策</h1>
+      <div lang="zh-CN">
+        <p>这是一个静态网站，不接入你的日历，也不使用访问分析工具。网站托管商可能记录 IP 地址、访问时间和请求的页面。日历同步由你在自己的设备或服务器上运行的 calsync 完成。</p>
+
+        <section>
+          <h2>Google 日历权限</h2>
+          <p>calsync 默认申请只读权限，获取日历列表和所选日历的日程。为识别变更并生成副本，它会读取日程标识、标题、时间、时区、地点、说明、重复规则、提醒、参会人和会议链接等信息。</p>
+          <p>只有在授权时加上 <code>--write</code> 并同意授予写权限后，你才能通过 calsync 新建、修改或删除 Google 原日程。目标日历中的改动不会反向同步到 Google。</p>
+        </section>
+
+        <section>
+          <h2>哪些内容会传给其他服务</h2>
+          <p>calsync 把副本写入你指定的 iCloud 或其他 CalDAV 日历。默认会复制会议链接，并将参会人的姓名和邮箱写入备注。如果目标日历与他人共享，他们可能看到这些信息。</p>
+          <p>选择“仅忙碌”可隐藏副本中的原始标题、备注、地点和会议链接，同时保留时间、重复规则和提醒。这个选项只影响发送到目标日历的内容，本地仍会缓存源日程。</p>
+          <p>如果你启用 Bark 或 Webhook，calsync 会将运行通知发往你指定的服务。批量删除被拦截时，通知可能包含日程标题。</p>
+        </section>
+
+        <section>
+          <h2>本地存储与保留期限</h2>
+          <p>凭据按你的配置保存在系统钥匙串、环境变量或仅限文件所有者读写的文件中。calsync 在本地数据库中保存源日程、目标副本摘要和操作记录。</p>
+          <p>每次同步时，calsync 会清理 90 天前的变更记录。这一期限不适用于源日程缓存。每条线路保留最近 500 次运行记录。配置变更和 Google 日程写入记录分别保留最近 200 条和 500 条。</p>
+        </section>
+
+        <section>
+          <h2>停止同步与删除数据</h2>
+          <p>暂停或移除线路会保留已有副本。若要一并清除，请在移除线路时选择删除副本，并按提示确认被拦截的批量删除。</p>
+          <p>你可以随时在 <a href="https://myaccount.google.com/connections">Google 账号的第三方连接</a>中撤销授权。撤销授权不会清除已有副本或本地数据。要清除本地数据，请先停止服务，再移除相应的凭据、配置及备份、状态目录和日志。</p>
+        </section>
+        <section>
+          <h2>联系我们</h2>
+          <p>如有隐私相关问题，可在 GitHub 的公开<a href="https://github.com/Aryous/calsync/issues">问题跟踪页</a>中提问。请勿附上账号、日程内容、凭据或原始日志。</p>
+        </section>
+      </div>
+      <div lang="en" hidden>
+        <p>This static website does not connect to your calendars or use analytics tools. The hosting provider may log your IP address, the time of your visit and the pages you request. Your copy of calsync runs on your own device or server and handles calendar sync there.</p>
+
+        <section>
+          <h2>Google Calendar access</h2>
+          <p>By default, calsync requests read-only access to list your calendars and read events from the calendars you choose to sync. To detect changes and create copies, it reads event IDs, titles, times, time zones, locations, descriptions, recurrence rules, reminders, attendees and meeting links.</p>
+          <p>To create, edit or delete original Google events through calsync, you must add <code>--write</code> when signing in and grant write access. Changes made in a destination calendar do not sync back to Google.</p>
+        </section>
+
+        <section>
+          <h2>What other services receive</h2>
+          <p>calsync writes copies to the iCloud or other CalDAV calendar you select. By default, it copies meeting links and adds attendee names and email addresses to the notes. People you share that calendar with may see these details.</p>
+          <p>Busy-only mode hides the original title, notes, location and meeting link on each copy while keeping times, recurrence and reminders. This setting applies only to what calsync sends to the destination. It still caches source events locally.</p>
+          <p>If you enable Bark or a webhook, calsync sends status alerts to the service you specify. Alerts about blocked bulk deletions may include event titles.</p>
+        </section>
+
+        <section>
+          <h2>Local storage and retention</h2>
+          <p>Depending on your configuration, credentials live in your system keychain, environment variables or files only the owner can read and write. calsync stores source events, summaries of destination copies and activity records in a local database.</p>
+          <p>On each sync, calsync removes change records older than 90 days. This limit does not apply to cached source events. calsync keeps the latest 500 runs per sync rule, 200 configuration changes and 500 Google event write records.</p>
+        </section>
+
+        <section>
+          <h2>Stopping sync and deleting data</h2>
+          <p>Pausing or removing a sync rule leaves existing copies in place. To clear them too, choose to delete copies when removing the rule and review any bulk deletions that require confirmation.</p>
+          <p>You can revoke access at any time in your <a href="https://myaccount.google.com/connections">Google Account connections</a>. Revoking access leaves existing copies and local data in place. To clear local data, stop the service first, then remove the relevant credentials, configuration files and backups, state directory and logs.</p>
+        </section>
+        <section>
+          <h2>Contact</h2>
+          <p>For privacy questions, use the public <a href="https://github.com/Aryous/calsync/issues">project issue tracker</a>. Keep account details, events, credentials and raw logs out of public posts.</p>
+        </section>
+      </div>
+    </article>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="32" height="32" alt="">calsync</a>
+    <a href="../" data-en="Home">返回首页</a>
+    <a href="https://github.com/Aryous/calsync">GitHub ↗</a>
+  </footer>
+</body>
+</html>
