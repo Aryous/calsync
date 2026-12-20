@@ -4,20 +4,22 @@
 
 # calsync
 
-**Self-hosted, one-way sync from Google Calendar to iCloud and CalDAV — with alerts intact.**
+**Self-hosted, one-way sync from Google Calendar to iCloud or CalDAV, with pop-up reminders intact.**
 
 [![CI](https://github.com/Aryous/calsync/actions/workflows/ci.yml/badge.svg)](https://github.com/Aryous/calsync/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2563eb.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab.svg)](pyproject.toml)
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [Website](https://aryous.github.io/calsync/?lang=en) · [Try the demo](https://aryous.github.io/calsync/?lang=en#flow) · [Quick start](#quick-start)
 
 <br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/map-dark.png">
-  <img src="docs/images/en/map.png" width="900" alt="calsync sync map: Google calendars on the left, iCloud calendars on the right, connected by live sync lines">
+  <img src="docs/images/en/map.png" width="900" alt="Overview with four sync lines from Google to iCloud and a daily agenda showing reminders and delivery status for each destination">
 </picture>
+
+<p><sub>Select a calendar in Overview to highlight its connections. Pick a day to check reminders and sync status for each destination.</sub></p>
 
 </div>
 
@@ -25,27 +27,24 @@
 
 ## Why calsync
 
-Google Calendar and Apple iCloud live in separate ecosystems: Google calendars can only be shared with Google accounts, and iCloud calendars only with Apple IDs. If you maintain a schedule in Google Calendar — manually or through an AI assistant — and need it to appear reliably on an iPhone or Mac, existing workarounds fall short:
+If you plan the family schedule in Google Calendar and your family uses Apple Calendar, you can keep editing in one place. When a weekly class moves just for this week, change that occurrence in Google. calsync copies the new time and reminders to iCloud.
 
-| | ICS subscription | Hosted sync SaaS | **calsync** |
+**For the original reminders to reach someone else, sync directly to their own iCloud calendar.** People who share an iCloud calendar through another Apple ID may only receive their own default alerts.
+
+| | ICS subscription | Hosted sync service | **calsync** |
 | --- | --- | --- | --- |
-| **Update latency** | Hours to a day | Minutes | ~1 min (incremental) |
-| **Native alerts** | Dropped | Varies | **Preserved per event & override** |
-| **Data residency** | Public / secret URL | Third-party servers | **Self-hosted on your machine** |
-| **Field control & busy-only** | None | Paid tiers | **Built-in per rule** |
-| **Cost** | Free | Subscription | **MIT, free** |
-
-```
-Google Calendar ──► calsync (your machine) ──► iCloud / CalDAV ──► iPhone, Mac, …
-  source of truth      incremental & safe        native alerts
-```
+| **Updates** | On the calendar app's refresh schedule | Varies by service | Checks about once a minute by default |
+| **Alerts** | Depends on the app | Varies by service | Copies pop-up reminders, including changes to individual occurrences |
+| **Data flow** | Public or private feed URL | Through a third party | From Google through your machine to your chosen calendar |
+| **Field control** | Depends on the feed | Varies by plan | Per-rule settings, including busy-only |
+| **Cost** | Free | Often a subscription | Free, MIT license |
 
 ## Capabilities
 
 - **Alerts arrive intact.** Pop-up reminders sync alongside titles, locations, time zones, recurrence rules, and per-instance overrides — or can be replaced with per-rule alert policies.
 - **Strictly one-way, safe by default.** calsync only touches `calsync-*` resources it created, reverts accidental edits on target copies, holds back suspicious mass deletes for confirmation, and preserves the last good copy when source data is malformed.
 - **Lightweight incremental polling.** Uses Google `syncToken` and CalDAV change detection (`sync-collection` / `getctag`). An idle cycle costs one request per Google account, source calendar, and target calendar.
-- **Visual control & Google write-back.** Overview shows sync lines and the day’s events with delivery status for each destination. Use Calendar to compare originals with copies and Activity to trace changes. With opt-in `--write` authorization, create, edit, drag-to-reschedule, or delete Google originals directly.
+- **Optional Google editing.** Google access is read-only by default. Authorize with `--write` to create, edit, or delete Google events from the web UI or CLI, or drag an event to reschedule it in Calendar. Changes to iCloud or CalDAV copies never sync back to Google.
 - **Flexible routing & privacy policies.** Many-to-many rules across multiple Google and CalDAV accounts (including iCloud Global, iCloud China mainland, and Radicale). Supports busy-only mirroring, attendee-to-notes formatting, and optional time windows.
 - **Built for scripts and AI agents.** Every operational command supports `--json` and `--dry-run`, with validated, backed-up, undoable config edits and idempotent batch writes ([Agent CLI Guide](docs/agent-cli.md)).
 
@@ -55,28 +54,28 @@ Google Calendar ──► calsync (your machine) ──► iCloud / CalDAV ─�
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/en/calendar.png" alt="Calendar week view with delivery states">
-      <p><b>Calendar</b> — choose a day, two days, a week, two weeks, a month or a list. Filter by target calendar with the layers button. Your selection stays in place when you switch tabs.</p>
+      <p><b>Calendar</b> · Open the day selected in Overview or switch between six views, from a single day to a month or a list. Filter by destination with the layers button.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/en/event.png" alt="Event detail inspector comparing original and copy">
-      <p><b>Event inspection</b> — trace where an event originates, where it was delivered, and compare the Google original field-by-field against each copy.</p>
+      <p><b>Event details</b> · Select an event to see when each copy arrived and compare its time, location, and reminders with the Google original.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/en/activity.png" alt="Paginated activity timeline">
-      <p><b>Activity timeline</b> — reverse-chronological, paginated log of synced changes, cycles, Google writes, and config edits.</p>
+      <img src="docs/images/en/activity.png" alt="Activity timeline showing events added in one sync and their destination calendars">
+      <p><b>Activity</b> · Filter by Changes, Syncs, or Problems to see which copies each sync updated.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/en/attention.png" alt="Sync map showing expired auth and blocked deletes">
-      <p><b>Alerts & approvals</b> — expired credentials or tripped delete guards surface directly as actionable cards with clear next steps.</p>
+      <img src="docs/images/en/attention.png" alt="Overview cards showing deletions awaiting approval and the command to reconnect an account">
+      <p><b>Alerts and approvals</b> · Review pending deletions or copy the command to reconnect an account. Other lines keep syncing.</p>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/images/en/phone.png" width="300" alt="Mobile view of the sync map"><br>
-  <sub>Responsive mobile layout with light / dark themes and English / Chinese UI.</sub>
+  <img src="docs/images/en/phone.png" width="300" alt="Mobile sync map with a date picker and daily agenda"><br>
+  <sub>Check connections and the day's events on your phone. The interface supports English and Chinese in light and dark modes.</sub>
 </p>
 
 ## Quick start
@@ -155,6 +154,8 @@ calsync web pair
 Open the printed link in your browser (treat it like a password; rotate anytime with `calsync web reset-key`).
 
 ## Safety & privacy
+
+calsync runs on your own device. The website demo uses sample events and requires no sign-in. See the [privacy policy](https://aryous.github.io/calsync/privacy/?lang=en).
 
 - **Scoped ownership:** Only resources named `calsync-<rule>-<id>.ics` are ever read, updated, or deleted. All other events in your target calendar are untouched.
 - **Mass-delete guard:** Suspicious bulk deletions pause the rule without modifying anything until you approve the exact fingerprinted set.
