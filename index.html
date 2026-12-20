@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7faff">
+  <title>calsync — Google 日历到 iCloud 和 CalDAV 的单向同步</title>
+  <meta name="description" content="在自己的设备上运行 calsync，将 Google 日历的日程、重复规则和弹窗提醒同步到 iCloud 或其他 CalDAV 日历。免费开源。">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="preload" href="assets/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <script src="motion.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h18M13 4l8 8-8 8"/></symbol>
+      <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7Zm4.5 10a3 3 0 0 0 5 0"/></symbol>
+      <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5a11.8 11.8 0 0 0-3.73 23c.59.1.8-.26.8-.57v-2.21c-3.29.71-3.98-1.39-3.98-1.39-.53-1.37-1.31-1.73-1.31-1.73-1.07-.73.08-.72.08-.72 1.18.09 1.8 1.22 1.8 1.22 1.05 1.8 2.76 1.28 3.43.98.1-.76.41-1.28.74-1.58-2.62-.3-5.39-1.31-5.39-5.83 0-1.29.47-2.34 1.22-3.16-.12-.3-.53-1.5.12-3.12 0 0 .99-.32 3.25 1.21a11.2 11.2 0 0 1 5.92 0c2.26-1.53 3.26-1.21 3.26-1.21.65 1.62.24 2.82.12 3.12a4.55 4.55 0 0 1 1.21 3.16c0 4.54-2.77 5.53-5.4 5.82.42.37.8 1.08.8 2.19v3.25c0 .32.22.69.81.57A11.8 11.8 0 0 0 12 .5Z"/></symbol>
+      <linearGradient id="svc-icloud-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6CC4F5"/><stop offset="1" stop-color="#3B82E8"/>
+      </linearGradient>
+      <symbol id="svc-google" viewBox="0 0 32 32">
+        <path fill="#fff" d="M3 3h26v26H3Z"/>
+        <path fill="#4285f4" d="M1 6q0-5 5-5h19v6H7v18H1Z"/>
+        <path fill="#1967d2" d="M1 25h6v6H5a4 4 0 0 1-4-4Z"/>
+        <path fill="#34a853" d="M7 25h18v6H7Z"/>
+        <path fill="#fbbc04" d="M25 6h6v19h-6Z"/>
+        <path fill="#ea4335" d="M25 1h2q4 0 4 5v1h-6Zm0 24h6l-6 6Z"/>
+        <text x="16" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2563ce">31</text>
+      </symbol>
+      <symbol id="svc-icloud" viewBox="0 0 32 32">
+        <path fill="url(#svc-icloud-sky)" d="M8 26a7 7 0 1 1 1-14 9 9 0 0 1 17 2 6.2 6.2 0 0 1-1 12Z"/>
+      </symbol>
+    </defs>
+  </svg>
+  <header class="mast">
+    <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="36" height="36">calsync</a>
+    <nav id="nav">
+      <a href="#flow" data-en="How it works">同步演示</a>
+      <a href="#product" data-en="Product">产品预览</a>
+      <a href="#setup" data-en="Get started">快速开始</a>
+      <a href="#faq" data-en="FAQ">常见问题</a>
+    </nav>
+    <div class="utilities">
+      <a class="lang" href="?lang=en" hreflang="en" aria-label="View in English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/></svg><span>EN</span></a>
+      <a class="repo" href="https://github.com/Aryous/calsync" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg class="jump" aria-hidden="true"><use href="#out"/></svg></a>
+      <button class="nav-toggle" aria-expanded="false" aria-label="菜单 / Menu" aria-controls="nav"><i></i><i></i></button>
+    </div>
+  </header>
+  <main>
+    <div id="top" class="journey">
+      <div class="art" aria-hidden="true">
+        <div class="sky"></div>
+        <canvas id="waves"></canvas>
+        <div class="sculpture">
+          <div class="scale"><div class="clock-face"></div></div>
+          <div class="float">
+            <img class="ribbon" src="assets/mark.webp" width="1350" height="1350" alt="" fetchpriority="high">
+            <img class="bead" src="assets/orb.webp" width="450" height="450" alt="" fetchpriority="high">
+          </div>
+        </div>
+      </div>
+      <section class="hero">
+        <div class="hero-copy">
+          <h1 lang="en">Calendars in <em>sync.</em></h1>
+          <p data-en="Sync Google Calendar to iCloud or CalDAV, with native alerts intact.">将 Google 日历单向同步到 iCloud 或 CalDAV，保留原生提醒。</p>
+          <div class="actions">
+            <a class="button primary" href="#setup"><span data-en="Get started">开始使用</span><svg aria-hidden="true"><use href="#right"/></svg></a>
+            <a class="button secondary" href="#flow"><svg aria-hidden="true" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 4.9A1.7 1.7 0 0 1 8.6 3.4l12 7.1a1.75 1.75 0 0 1 0 3l-12 7.1A1.7 1.7 0 0 1 6 19.1Z"/></svg><span data-en="Try the demo">体验同步</span></a>
+          </div>
+        </div>
+        <div class="hero-edge">
+          <a href="#flow"><span class="down">↓</span><span data-en="Scroll to explore">向下探索</span></a>
+          <div class="time"><span class="pulse"></span><time></time><small></small></div>
+        </div>
+      </section>
+      <section id="flow" class="demo">
+        <div class="demo-scene">
+          <div class="demo-heading">
+            <p class="kicker" data-en="Interactive demo">交互演示</p>
+            <h2 data-en="Move it once. Both calendars follow.">改一次时间，两边都更新。</h2>
+            <p data-en="Reschedule the event in Google Calendar and watch the iCloud copy update.">在 Google 日历改期，iCloud 里的副本和提醒也会跟着变。</p>
+          </div>
+          <div class="route">
+            <article class="event-card source">
+              <div><svg aria-hidden="true"><use href="#svc-google"/></svg>Google Calendar</div>
+              <h3 data-en="Piano lesson">钢琴课</h3>
+              <time>15:00 – 16:00</time>
+              <p><svg aria-hidden="true"><use href="#bell"/></svg><span data-en="15 minutes before">提前 15 分钟提醒</span></p>
+            </article>
+            <div class="bridge" aria-hidden="true"><i></i><img src="assets/mark.svg" alt=""></div>
+            <article class="event-card target">
+              <div><svg aria-hidden="true"><use href="#svc-icloud"/></svg><span data-en="iCloud Calendar">iCloud 日历</span></div>
+              <h3 data-en="Piano lesson">钢琴课</h3>
+              <time>15:00 – 16:00</time>
+              <p><svg aria-hidden="true"><use href="#bell"/></svg><span data-en="15 minutes before">提前 15 分钟提醒</span></p>
+            </article>
+          </div>
+          <div class="demo-control">
+            <button class="button ink" id="reschedule"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11a10 10 0 1 1 3.3 8.5M2 4v7h7M12 7v5l3 2"/></svg><span data-en="Move 30 min later">推迟 30 分钟</span></button>
+            <p role="status" data-en="This demo uses a sample event.">演示使用示例日程</p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section id="product" class="product wrap">
+      <div class="section-head">
+        <p class="kicker" data-en="Inside calsync">产品预览</p>
+        <h2 data-en="Follow each event from start to finish.">日程去了哪里，一眼看清。</h2>
+      </div>
+      <div class="views" role="group" aria-label="界面 / Views">
+        <button aria-pressed="true" data-view="map" data-en="Sync map">同步地图</button>
+        <button aria-pressed="false" data-view="calendar" data-en="Calendar">日历视图</button>
+        <button aria-pressed="false" data-view="activity" data-en="Activity">变更记录</button>
+      </div>
+      <p class="caption" aria-live="polite" data-en="See which Google calendars feed each destination, and spot a broken connection.">从来源到目标，逐条查看日历的连接与同步状态。</p>
+      <div class="preview">
+        <button class="screen" aria-label="放大预览 / Expand preview" aria-haspopup="dialog">
+          <img src="assets/map-zh.webp" alt="同步地图" width="1440" height="1427" loading="lazy">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></span>
+        </button>
+      </div>
+    </section>
+    <dialog aria-label="产品预览 / Product preview"><button aria-label="关闭 / Close">×</button><img alt=""></dialog>
+    <section id="setup" class="setup">
+      <div class="wrap">
+        <div class="start">
+          <p class="kicker" data-en="Open source · MIT">开源 · MIT 许可</p>
+          <h2 data-en="Run it on your own machine.">在自己的设备上运行。</h2>
+          <p data-en="Install with uv and Python 3.12 or later. Then connect your accounts and choose which calendars to sync.">用 uv 和 Python 3.12 或更高版本安装，再按指南授权账号，选择要同步的日历。</p>
+          <div class="install">
+            <code>uv tool install git+https://github.com/Aryous/calsync</code>
+            <button aria-label="复制命令 / Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-1-1-1-3V6q0-3 3-3h7q2 0 3 1"/></svg></button>
+            <span role="status"></span>
+          </div>
+          <a class="button light" href="https://github.com/Aryous/calsync/blob/main/README.zh-CN.md#快速开始" target="_blank" rel="noopener noreferrer"><span data-en="Read the setup guide">查看配置指南</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+        </div>
+        <div class="macro" aria-hidden="true"><img loading="lazy" alt="" src="assets/mark.webp"><img loading="lazy" alt="" src="assets/orb.webp"></div>
+      </div>
+    </section>
+    <section id="faq" class="faq wrap">
+      <div><p class="kicker">FAQ</p><h2 data-en="Questions">常见问题</h2></div>
+      <div class="answers">
+        <details>
+          <summary data-en="Do changes sync both ways?">能在 iCloud 修改 Google 的日程吗？</summary>
+          <p data-en="Sync is one-way. Edit the original in Google Calendar. Changes to the iCloud or CalDAV copy will not reach Google and can be overwritten on the next sync.">同步方向是 Google 日历到 iCloud 或其他 CalDAV 日历。请在 Google 日历修改原日程。目标副本上的改动不会传回 Google，还可能在下一轮同步时被还原。</p>
+        </details>
+        <details>
+          <summary data-en="How often does it sync?">改完日程，要等多久？</summary>
+          <p data-en="By default, calsync checks for changes about once a minute while running. Network conditions and device sleep can delay delivery. You can also start a sync from the local dashboard.">服务运行时，默认约每分钟检查一次变化。设备休眠或网络故障会延迟同步。你也可以在本地控制台手动发起同步。</p>
+        </details>
+        <details>
+          <summary data-en="Will my iPhone remind me?">iPhone 能收到原来的提醒吗？</summary>
+          <p data-en="calsync copies Google pop-up reminders as calendar alerts. Enable Calendar notifications on your iPhone. Other Apple IDs sharing an iCloud calendar may only receive their own default alerts.">Google 日历中的弹窗提醒会写入副本。请在 iPhone 上允许日历通知。共享 iCloud 日历时，其他 Apple ID 可能只收到自己的默认提醒。需要保留原提醒时，请同步到接收者自己的日历。</p>
+        </details>
+        <details>
+          <summary data-en="Can I share my availability without the details?">可以只同步忙碌时间吗？</summary>
+          <p data-en="Yes. Set a rule to busy-only to keep the time, recurrence and alerts on the destination while omitting the original title, notes, location and meeting link.">可以。选择“仅忙碌”后，目标日历只保留时段、重复规则和提醒，原始标题、备注、地点和会议链接都会隐藏。</p>
+        </details>
+        <details>
+          <summary data-en="Where is my data stored?">我的日程数据存在哪里？</summary>
+          <p><span data-en="Your machine stores the local cache and sends copies to the calendars you choose. This website never connects to your calendars. ">同步程序在你的设备上缓存日程，并将副本写入你指定的日历。这个网站不会连接你的日历。</span><a href="privacy/" data-en="Privacy policy">查看隐私政策</a></p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="assets/mark.svg" width="32" height="32" alt="">calsync</a>
+    <a href="privacy/" data-en="Privacy policy">隐私政策</a>
+    <a href="https://github.com/Aryous/calsync">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
+    <a class="back" href="#top" aria-label="回到顶部 / Back to top">↑</a>
+  </footer>
+</body>
+</html>
